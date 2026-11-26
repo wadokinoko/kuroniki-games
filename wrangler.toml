@@ -1,0 +1,17 @@
+name = "kuroniki-games"
+compatibility_date = "2024-09-23"
+pages_build_output_dir = "."
+
+# KV namespace を Cloudflare ダッシュボードで作成し、
+# 下の id を自分の値に書き換えてください。
+# または `npx wrangler pages project create` 後に
+# `npx wrangler pages deployment create` などでバインドします。
+
+[[kv_namespaces]]
+binding = "KV"
+id = "YOUR_KV_NAMESPACE_ID"
+preview_id = "YOUR_KV_NAMESPACE_ID"
+
+# 管理者パスワードは Cloudflare Pages の
+# Settings → Environment variables で
+# ADMIN_PASSWORD を設定してください。
