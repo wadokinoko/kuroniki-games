@@ -9,8 +9,8 @@ pages_build_output_dir = "."
 
 [[kv_namespaces]]
 binding = "KV"
-id = "YOUR_KV_NAMESPACE_ID"
-preview_id = "YOUR_KV_NAMESPACE_ID"
+id = "dd1a568e627947459ed772e5534ac5d4"
+preview_id = "dd1a568e627947459ed772e5534ac5d4"
 
 # 管理者パスワードは Cloudflare Pages の
 # Settings → Environment variables で
