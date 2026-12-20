@@ -626,17 +626,16 @@ function refresh(force){
     fetch(API_BASE + "/api/games", {cache:"no-store"}).then(function(r){if(!r.ok)throw new Error();return r.json();}),
     fetch(API_BASE + "/api/games-order", {cache:"no-store"}).then(function(r){if(!r.ok)throw new Error();return r.json();}).catch(function(){return null;})
   ])
-    .then(function(r){ if(!r.ok) throw new Error(); return r.json(); })
     .then(function(results){
       var list=results[0];
       var next = (Array.isArray(list) ? list : []).filter(function(g){
         return g && g.name && /^https?:\/\//i.test(g.url);
       });
       if(Array.isArray(results[1])) savedOrder=results[1].filter(function(k){return typeof k==="string";});
-      if(unlocked) syncSortEditor();
       var sig = JSON.stringify(next);
       setSync("");
       if(force || sig !== remoteSig){ remote = next; remoteSig = sig; render(); if(activeCatalogTab==="ranking") renderRanking(); if(unlocked) populateMetaEditor(); }
+      if(unlocked) syncSortEditor();
     })
     .catch(function(){ setSync("共有リストを読み込めませんでした。"); });
 }
