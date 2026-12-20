@@ -436,6 +436,7 @@ var grid = $("grid"), player = $("player"), frame = $("frame"), ptitle = $("ptit
     pnew = $("pnew"), syncEl = $("sync"), countEl = $("count"), qEl = $("q"), amsg = $("amsg");
 var remote = [], remoteSig = "", unlocked = false, query = "", sortMode = "default", activeCatalogTab = "games", categoryValue = "";
 var sharedMeta = {};
+var savedOrder = [];
 var playsMap = {}; // url -> play count (from API or local fallback)
 var localPlays = {}; // fallback when API unavailable
 var myChatName = localStorage.getItem("kn_chat_name") || "";
@@ -879,7 +880,7 @@ $("chat-close").onclick = closeChat;
 setTimeout(fetchChat, 1500);
 
 /* --- 共有ゲーム順序 --- */
-var savedOrder=[], sortWork=[], sortOriginal=[], sortDirty=false, sortSaving=false, dragRow=null;
+var sortWork=[], sortOriginal=[], sortDirty=false, sortSaving=false, dragRow=null;
 function gameKey(e){return e.r?"r:"+e.g.id:"s:"+e.g.url;}
 function applySavedOrder(entries){
  var pos={};savedOrder.forEach(function(k,i){if(!(k in pos))pos[k]=i;});
