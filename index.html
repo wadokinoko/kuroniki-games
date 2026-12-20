@@ -527,7 +527,7 @@ var catalogMeta = {
 };
 function getMeta(g){
  var base=catalogMeta[g.name]||{},saved=sharedMeta[g.url]||{};
- return {series:saved.series!==undefined?saved.series:(base.series||""),genre:Array.isArray(saved.genre)?saved.genre:(base.genre||["その他"]),featured:!!saved.featured,image:typeof saved.image==="string"?saved.image:"",description:typeof saved.description==="string"?saved.description:""};
+ return {series:saved.series!==undefined?saved.series:(base.series||""),genre:Array.isArray(saved.genre)?saved.genre:(base.genre||["その他"]),featured:!!saved.featured,image:typeof saved.image==="string"?saved.image:"",description:typeof saved.description==="string"&&saved.description.trim()?saved.description:g.description||""};
 }
 function loadSharedMeta(){return fetch(API_BASE+"/api/catalog",{cache:"no-store"}).then(function(r){if(!r.ok)throw new Error();return r.json();}).then(function(data){sharedMeta=data&&typeof data==="object"?data:{};render();if(activeCatalogTab==="ranking")renderRanking();}).catch(function(){});}
 var $ = function(id){ return document.getElementById(id); };
