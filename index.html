@@ -527,7 +527,10 @@ var catalogMeta = {
 };
 function getMeta(g){
  var base=catalogMeta[g.name]||{},saved=sharedMeta[g.url]||{};
- return {series:saved.series!==undefined?saved.series:(base.series||""),genre:Array.isArray(saved.genre)?saved.genre:(base.genre||["その他"]),featured:!!saved.featured,image:typeof saved.image==="string"?saved.image:"",description:typeof saved.description==="string"&&saved.description.trim()?saved.description:g.description||""};
+ var hr=typeof hlData==="object"&&hlData.items?hlData.items["s:"+g.url]:null;
+ var hv=hr?((hr.manual&&hr.manual.description)||(hr.auto&&hr.auto.description)||""):"";
+ var description=typeof saved.description==="string"&&saved.description.trim()?saved.description:(g.description||hv||"");
+ return {series:saved.series!==undefined?saved.series:(base.series||""),genre:Array.isArray(saved.genre)?saved.genre:(base.genre||["その他"]),featured:!!saved.featured,image:typeof saved.image==="string"?saved.image:"",description:description};
 }
 function loadSharedMeta(){return fetch(API_BASE+"/api/catalog",{cache:"no-store"}).then(function(r){if(!r.ok)throw new Error();return r.json();}).then(function(data){sharedMeta=data&&typeof data==="object"?data:{};render();if(activeCatalogTab==="ranking")renderRanking();}).catch(function(){});}
 var $ = function(id){ return document.getElementById(id); };
@@ -1232,7 +1235,7 @@ popularity: d && d.popularity && typeof d.popularity === "object" ? d.popularity
 };
 })
 .catch(function(){ /* 取得できなくても、一覧は従来どおり使える(紹介エリアは簡易表示になる) */ })
-.then(function(){ hlSettled = true; renderHero(hlLastList); syncHlAdmin(hlLastList); });
+.then(function(){ hlSettled = true; renderHero(hlLastList); syncHlAdmin(hlLastList); render(); });
 }
 function hlOnList(list){
 hlLastList = list;
