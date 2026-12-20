@@ -637,7 +637,7 @@ function makeCard(g, isRemote){
   d.className = "game" + (isRemote ? " added" : "");
 
   var h = document.createElement("h2"); h.textContent = g.name;
-  var p = document.createElement("p"); p.textContent = g.url.replace(/^https?:\\/\\//, "").replace(/\\/$/, "");
+  var p = document.createElement("p"); p.textContent = g.url.replace(/^https?:\/\//, "").replace(/\/$/, "");
   var meta = getMeta(g);
   d.appendChild(h);
   d.appendChild(p);
