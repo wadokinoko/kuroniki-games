@@ -61,6 +61,12 @@ h1{
   background:var(--surface);color:var(--ink);
 }
 
+#category-bar{padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.025)}
+.game .meta-tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:4px}
+.game .meta-tag{font-size:.68rem;padding:2px 8px;border:1px solid var(--line);border-radius:999px;color:var(--muted)}
+.game .meta-tag.series{border-color:rgba(255,45,70,.45);color:#ff8290}
+.game .meta-tag.genre{border-color:rgba(255,122,26,.4);color:#ffad70}
+.game .plays{min-height:1.1em}
 /* ゲームカード */
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
 .game{
@@ -217,11 +223,17 @@ iframe{width:100%;height:70vh;min-height:420px;border:1px solid var(--accent);bo
   <div class="search"><input id="q" type="search" placeholder="ゲームを検索" aria-label="ゲームを検索" autocomplete="off"></div>
 </header>
 
-<div class="tabs">
-  <button type="button" class="tab active" data-tab="games">ゲーム一覧</button>
-  <button type="button" class="tab" data-tab="ranking">人気ランキング</button>
+<div class="tabs" id="main-tabs">
+  <button type="button" class="tab active" data-tab="games">すべて</button>
+  <button type="button" class="tab" data-tab="popular">人気作品</button>
+  <button type="button" class="tab" data-tab="series">シリーズ</button>
+  <button type="button" class="tab" data-tab="genre">ジャンル</button>
+  <button type="button" class="tab" data-tab="ranking">ランキング</button>
 </div>
-
+<div id="category-bar" class="sort-bar" hidden>
+  <label for="category-select" id="category-label">分類:</label>
+  <select id="category-select"><option value="">すべて</option></select>
+</div>
 <div id="games-view">
   <div class="sort-bar">
     <label for="sort">並び替え:</label>
@@ -337,10 +349,52 @@ var games = [
   {name:"テトリス（React版）",url:"https://chvin.github.io/react-tetris/?lan=en"}
 ];
 
+var catalogMeta = {
+"カーレースゲーム":{series:"",genre:["レース"]},
+"Blue Sortie":{series:"Blue Sortie",genre:["アクション","シューティング"]},
+"Blue Sortie 2":{series:"Blue Sortie",genre:["アクション","シューティング"]},
+"Blue Sortie 3":{series:"Blue Sortie",genre:["アクション","シューティング"]},
+"Blue Sortie 4":{series:"Blue Sortie",genre:["アクション","シューティング"]},
+"Blue Sortie 5":{series:"Blue Sortie",genre:["アクション","シューティング"]},
+"Blue Sortie 6":{series:"Blue Sortie",genre:["アクション","シューティング"]},
+"BLUE SORTIE ONLINE":{series:"Blue Sortie",genre:["アクション","シューティング","オンライン"]},
+"Pocket Soccer":{series:"Pocket",genre:["スポーツ","サッカー"]},
+"Pocket Basket":{series:"Pocket",genre:["スポーツ","バスケットボール"]},
+"Pocket Tennis":{series:"Pocket",genre:["スポーツ","テニス"]},
+"Pocket Hockey":{series:"Pocket",genre:["スポーツ","ホッケー"]},
+"Pocket Golf":{series:"Pocket",genre:["スポーツ","ゴルフ"]},
+"Pocket Baseball":{series:"Pocket",genre:["スポーツ","野球"]},
+"Pocket Dodge":{series:"Pocket",genre:["スポーツ","アクション"]},
+"Manager Soccer":{series:"",genre:["スポーツ","シミュレーション"]},
+"ミニサッカー 11v11":{series:"",genre:["スポーツ","サッカー"]},
+"World Cup PK":{series:"",genre:["スポーツ","サッカー"]},
+"Pocket War":{series:"Pocket",genre:["ストラテジー","戦略"]},
+"Pocket 三国志":{series:"Pocket",genre:["ストラテジー","歴史"]},
+"世界史ストラテジー":{series:"",genre:["ストラテジー","歴史"]},
+"ドラゴン討伐の旅":{series:"",genre:["アドベンチャー","RPG"]},
+"Backrooms":{series:"",genre:["ホラー","アドベンチャー"]},
+"Uber Dangerous":{series:"",genre:["アクション","アドベンチャー"]},
+"Night City Sandbox":{series:"",genre:["サンドボックス","シミュレーション"]},
+"BLACKOUT":{series:"",genre:["アクション","サバイバル"]},
+"ORBIT":{series:"",genre:["アクション","宇宙"]},
+"Ringfall Circuit":{series:"",genre:["レース"]},
+"Kaze Flight":{series:"",genre:["フライト","シミュレーション"]},
+"ピタッとタワー":{series:"",genre:["パズル","カジュアル"]},
+"コインロワイヤル":{series:"",genre:["カジュアル","ボード"]},
+"Blackjack":{series:"",genre:["カード","ボード"]},
+"Twin Six":{series:"",genre:["カード","ボード"]},
+"Yurari Kohan":{series:"",genre:["シミュレーション","カジュアル"]},
+"DJ FLOOR BURNER":{series:"",genre:["音楽","カジュアル"]},
+"レスバ道場":{series:"",genre:["カジュアル","対戦"]},
+"2048":{series:"",genre:["パズル"]},
+"Hextris":{series:"",genre:["パズル"]},
+"テトリス（React版）":{series:"",genre:["パズル"]}
+};
+function getMeta(g){var m=catalogMeta[g.name]||{};return {series:m.series||"",genre:m.genre||["その他"]};}
 var $ = function(id){ return document.getElementById(id); };
 var grid = $("grid"), player = $("player"), frame = $("frame"), ptitle = $("ptitle"),
     pnew = $("pnew"), syncEl = $("sync"), countEl = $("count"), qEl = $("q"), amsg = $("amsg");
-var remote = [], remoteSig = "", unlocked = false, query = "", sortMode = "default";
+var remote = [], remoteSig = "", unlocked = false, query = "", sortMode = "default", activeCatalogTab = "games", categoryValue = "";
 var playsMap = {}; // url -> play count (from API or local fallback)
 var localPlays = {}; // fallback when API unavailable
 var myChatName = localStorage.getItem("kn_chat_name") || "";
@@ -396,10 +450,13 @@ function makeCard(g, isRemote){
 
   var h = document.createElement("h2"); h.textContent = g.name;
   var p = document.createElement("p"); p.textContent = g.url.replace(/^https?:\/\//, "").replace(/\/$/, "");
+  var meta = getMeta(g);
+  var tags = document.createElement("div"); tags.className = "meta-tags";
+  if(meta.series){var st=document.createElement("span");st.className="meta-tag series";st.textContent=meta.series+"シリーズ";tags.appendChild(st);}
+  meta.genre.forEach(function(v){var gt=document.createElement("span");gt.className="meta-tag genre";gt.textContent=v;tags.appendChild(gt);});
   var plays = getPlays(g.url);
-  var pl = document.createElement("div");
-  pl.className = "plays";
-  pl.textContent = plays > 0 ? "▶ " + plays + " 回プレイ" : "";
+  var pl = document.createElement("div"); pl.className = "plays";
+  pl.textContent = plays > 0 ? "▶ " + plays + " 回プレイ" : "プレイ記録なし";
 
   var a = document.createElement("div"); a.className = "actions";
 
@@ -424,7 +481,7 @@ function makeCard(g, isRemote){
     };
     a.appendChild(x);
   }
-  d.appendChild(h); d.appendChild(p); if(plays > 0) d.appendChild(pl); d.appendChild(a);
+  d.appendChild(h); d.appendChild(p); d.appendChild(tags); d.appendChild(pl); d.appendChild(a);
   return d;
 }
 
@@ -433,30 +490,25 @@ function getAllGames(){
     .concat(remote.map(function(g){ return {g:g, r:true}; }));
 }
 
+function updateCategoryBar(){
+ var bar=$("category-bar"),sel=$("category-select"),label=$("category-label"),values=[];
+ if(activeCatalogTab==="series"){label.textContent="シリーズ:";getAllGames().forEach(function(e){var v=getMeta(e.g).series;if(v&&values.indexOf(v)<0)values.push(v);});}
+ else if(activeCatalogTab==="genre"){label.textContent="ジャンル:";getAllGames().forEach(function(e){getMeta(e.g).genre.forEach(function(v){if(values.indexOf(v)<0)values.push(v);});});}
+ values.sort(function(a,b){return a.localeCompare(b,"ja");});
+ sel.textContent="";var first=document.createElement("option");first.value="";first.textContent=activeCatalogTab==="series"?"すべてのシリーズ":"すべてのジャンル";sel.appendChild(first);
+ values.forEach(function(v){var o=document.createElement("option");o.value=v;o.textContent=v;sel.appendChild(o);});
+ sel.value=categoryValue;bar.hidden=!(activeCatalogTab==="series"||activeCatalogTab==="genre");
+}
 function render(){
-  var all = getAllGames();
-  var q = query.toLowerCase();
-  var shown = q ? all.filter(function(e){
-    return (e.g.name + " " + e.g.url).toLowerCase().indexOf(q) !== -1;
-  }) : all.slice();
-
-  // 並び替え
-  if(sortMode === "plays"){
-    shown.sort(function(a,b){ return getPlays(b.g.url) - getPlays(a.g.url); });
-  } else if(sortMode === "name"){
-    shown.sort(function(a,b){ return a.g.name.localeCompare(b.g.name, "ja"); });
-  }
-
-  var frag = document.createDocumentFragment();
-  shown.forEach(function(e){ frag.appendChild(makeCard(e.g, e.r)); });
-  if(!shown.length){
-    var m = document.createElement("p"); m.className = "empty";
-    m.textContent = "「" + query + "」に合うゲームが見つかりません。";
-    frag.appendChild(m);
-  }
-  grid.textContent = "";
-  grid.appendChild(frag);
-  countEl.textContent = q ? shown.length + " / " + all.length + " 本" : all.length + " 本のゲーム";
+ var all=getAllGames(),q=query.toLowerCase();
+ var shown=q?all.filter(function(e){var m=getMeta(e.g);return (e.g.name+" "+e.g.url+" "+m.series+" "+m.genre.join(" ")).toLowerCase().indexOf(q)!==-1;}):all.slice();
+ if(activeCatalogTab==="series")shown=shown.filter(function(e){var v=getMeta(e.g).series;return v&&(!categoryValue||v===categoryValue);});
+ if(activeCatalogTab==="genre")shown=shown.filter(function(e){return !categoryValue||getMeta(e.g).genre.indexOf(categoryValue)!==-1;});
+ if(sortMode==="plays"||activeCatalogTab==="popular")shown.sort(function(a,b){return getPlays(b.g.url)-getPlays(a.g.url);});
+ else if(sortMode==="name")shown.sort(function(a,b){return a.g.name.localeCompare(b.g.name,"ja");});
+ var frag=document.createDocumentFragment();shown.forEach(function(e){frag.appendChild(makeCard(e.g,e.r));});
+ if(!shown.length){var m=document.createElement("p");m.className="empty";m.textContent="条件に合うゲームが見つかりません。";frag.appendChild(m);}
+ grid.textContent="";grid.appendChild(frag);countEl.textContent=shown.length+" / "+all.length+" 作品";updateCategoryBar();
 }
 
 function renderRanking(){
@@ -504,21 +556,16 @@ function renderRanking(){
 }
 
 /* タブ切り替え */
-document.querySelectorAll(".tab").forEach(function(btn){
-  btn.addEventListener("click", function(){
-    document.querySelectorAll(".tab").forEach(function(t){ t.classList.remove("active"); });
-    btn.classList.add("active");
-    var tab = btn.getAttribute("data-tab");
-    if(tab === "ranking"){
-      $("games-view").style.display = "none";
-      $("ranking").classList.add("on");
-      renderRanking();
-    } else {
-      $("games-view").style.display = "";
-      $("ranking").classList.remove("on");
-    }
-  });
+document.querySelectorAll("#main-tabs .tab").forEach(function(btn){
+ btn.addEventListener("click",function(){
+  document.querySelectorAll("#main-tabs .tab").forEach(function(t){t.classList.remove("active");});
+  btn.classList.add("active");activeCatalogTab=btn.getAttribute("data-tab");
+  $("games-view").style.display=activeCatalogTab==="ranking"?"none":"";
+  $("ranking").classList.toggle("on",activeCatalogTab==="ranking");
+  if(activeCatalogTab==="ranking")renderRanking();else render();
+ });
 });
+$("category-select").addEventListener("change",function(){categoryValue=this.value;render();});
 
 $("sort").addEventListener("change", function(){
   sortMode = this.value;
@@ -537,7 +584,7 @@ function refresh(force){
       });
       var sig = JSON.stringify(next);
       setSync("");
-      if(force || sig !== remoteSig){ remote = next; remoteSig = sig; render(); }
+      if(force || sig !== remoteSig){ remote = next; remoteSig = sig; render(); if(activeCatalogTab==="ranking") renderRanking(); }
     })
     .catch(function(){ setSync("共有リストを読み込めませんでした。"); });
 }
