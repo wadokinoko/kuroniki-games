@@ -637,31 +637,24 @@ function makeCard(g, isRemote){
   d.className = "game" + (isRemote ? " added" : "");
 
   var h = document.createElement("h2"); h.textContent = g.name;
-  var p = document.createElement("p"); p.textContent = g.url.replace(/^https?:\/\//, "").replace(/\/$/, "");
+  var p = document.createElement("p"); p.textContent = g.url.replace(/^https?:\\/\\//, "").replace(/\\/$/, "");
   var meta = getMeta(g);
+  d.appendChild(h);
+  d.appendChild(p);
   if(meta.catchCopy){var cp=document.createElement("p");cp.className="game-catch";cp.textContent=meta.catchCopy;d.appendChild(cp);}
   if(meta.description){var desc=document.createElement("p");desc.className="game-description";desc.textContent=meta.description;d.appendChild(desc);}
-  if(meta.image){
-    var thumb=document.createElement("img");thumb.className="thumb";thumb.src=meta.image;thumb.alt=g.name+" のサムネイル";thumb.loading="lazy";thumb.referrerPolicy="no-referrer";
-    thumb.onerror=function(){thumb.remove();};d.appendChild(thumb);
-  }
-  var tags = document.createElement("div"); tags.className = "meta-tags";
-  if(meta.series){var st=document.createElement("span");st.className="meta-tag series";st.textContent=meta.series+"シリーズ";tags.appendChild(st);}
-  meta.genre.forEach(function(v){var gt=document.createElement("span");gt.className="meta-tag genre";gt.textContent=v;tags.appendChild(gt);});
+
   var plays = getPlays(g.url);
   var pl = document.createElement("div"); pl.className = "plays";
   pl.textContent = plays > 0 ? "▶ " + plays + " 回プレイ" : "プレイ記録なし";
 
   var a = document.createElement("div"); a.className = "actions";
-
   var b = document.createElement("button");
   b.type = "button"; b.className = "play"; b.textContent = "ここで遊ぶ";
   b.onclick = function(){ openGame(g); };
-
   var l = document.createElement("a");
   l.className = "btn"; l.href = g.url; l.target = "_blank"; l.rel = "noopener"; l.textContent = "新しいタブ";
   l.onclick = function(){ recordPlay(g); };
-
   a.appendChild(b); a.appendChild(l);
 
   if(isRemote && unlocked){
@@ -675,10 +668,19 @@ function makeCard(g, isRemote){
     };
     a.appendChild(x);
   }
-  d.appendChild(h); d.appendChild(p); d.appendChild(tags); d.appendChild(pl); d.appendChild(a);
+  d.appendChild(pl);
+  d.appendChild(a);
+
+  if(meta.image){
+    var thumb=document.createElement("img");thumb.className="thumb";thumb.src=meta.image;thumb.alt=g.name+" のサムネイル";thumb.loading="lazy";thumb.referrerPolicy="no-referrer";
+    thumb.onerror=function(){thumb.remove();};d.appendChild(thumb);
+  }
+  var tags = document.createElement("div"); tags.className = "meta-tags";
+  if(meta.series){var st=document.createElement("span");st.className="meta-tag series";st.textContent=meta.series+"シリーズ";tags.appendChild(st);}
+  meta.genre.forEach(function(v){var gt=document.createElement("span");gt.className="meta-tag genre";gt.textContent=v;tags.appendChild(gt);});
+  if(tags.childNodes.length)d.appendChild(tags);
   return d;
 }
-
 function getAllGames(){
   return games.map(function(g){ return {g:g, r:false, removable:false, key:"s:"+g.url}; })
     .concat(remote.map(function(g){ return {g:g, r:true, removable:true, key:"r:"+g.id}; }));
