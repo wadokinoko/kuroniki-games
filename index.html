@@ -595,11 +595,11 @@ function makeCard(g, isRemote){
   var h = document.createElement("h2"); h.textContent = g.name;
   var p = document.createElement("p"); p.textContent = g.url.replace(/^https?:\/\//, "").replace(/\/$/, "");
   var meta = getMeta(g);
+  if(meta.description){var desc=document.createElement("p");desc.className="game-description";desc.textContent=meta.description;d.appendChild(desc);}
   if(meta.image){
     var thumb=document.createElement("img");thumb.className="thumb";thumb.src=meta.image;thumb.alt=g.name+" のサムネイル";thumb.loading="lazy";thumb.referrerPolicy="no-referrer";
     thumb.onerror=function(){thumb.remove();};d.appendChild(thumb);
   }
-  if(meta.description){var desc=document.createElement("p");desc.className="game-description";desc.textContent=meta.description;d.appendChild(desc);}
   var tags = document.createElement("div"); tags.className = "meta-tags";
   if(meta.series){var st=document.createElement("span");st.className="meta-tag series";st.textContent=meta.series+"シリーズ";tags.appendChild(st);}
   meta.genre.forEach(function(v){var gt=document.createElement("span");gt.className="meta-tag genre";gt.textContent=v;tags.appendChild(gt);});
