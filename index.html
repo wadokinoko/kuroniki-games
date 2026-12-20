@@ -281,6 +281,18 @@ iframe{width:100%;height:70vh;min-height:420px;border:1px solid var(--accent);bo
     <input id="gurl" type="url" placeholder="https://" autocomplete="off">
     <div class="actions"><button type="button" class="play" id="aadd">追加する</button><button type="button" class="del" id="aclose">閉じる</button></div>
   </div>
+  <div id="catalog-editor" hidden>
+    <h2 style="margin-top:22px">作品の分類・特集設定</h2>
+    <label for="meta-game">編集する作品</label>
+    <select id="meta-game" style="width:100%;font:inherit;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)"></select>
+    <label for="meta-series">シリーズ名（なければ空欄）</label>
+    <input id="meta-series" type="text" placeholder="例：Pocket / Blue Sortie">
+    <label for="meta-genres">ジャンル（複数可、読点またはカンマ区切り）</label>
+    <input id="meta-genres" type="text" placeholder="例：スポーツ、サッカー">
+    <label style="display:flex;align-items:center;gap:8px"><input id="meta-featured" type="checkbox" style="width:auto"> 人気作品に固定表示</label>
+    <div class="actions"><button type="button" class="play" id="meta-save">分類を保存</button><button type="button" class="del" id="meta-reset">初期分類に戻す</button></div>
+    <p class="note">保存した分類と特集設定は全員に共有されるよ。</p>
+  </div>
   <div id="amsg" role="status"></div>
 </section>
 </main>
@@ -390,11 +402,16 @@ var catalogMeta = {
 "Hextris":{series:"",genre:["パズル"]},
 "テトリス（React版）":{series:"",genre:["パズル"]}
 };
-function getMeta(g){var m=catalogMeta[g.name]||{};return {series:m.series||"",genre:m.genre||["その他"]};}
+function getMeta(g){
+ var base=catalogMeta[g.name]||{},saved=sharedMeta[g.url]||{};
+ return {series:saved.series!==undefined?saved.series:(base.series||""),genre:Array.isArray(saved.genre)?saved.genre:(base.genre||["その他"]),featured:!!saved.featured};
+}
+function loadSharedMeta(){return fetch(API_BASE+"/api/catalog",{cache:"no-store"}).then(function(r){if(!r.ok)throw new Error();return r.json();}).then(function(data){sharedMeta=data&&typeof data==="object"?data:{};render();if(activeCatalogTab==="ranking")renderRanking();}).catch(function(){});}
 var $ = function(id){ return document.getElementById(id); };
 var grid = $("grid"), player = $("player"), frame = $("frame"), ptitle = $("ptitle"),
     pnew = $("pnew"), syncEl = $("sync"), countEl = $("count"), qEl = $("q"), amsg = $("amsg");
 var remote = [], remoteSig = "", unlocked = false, query = "", sortMode = "default", activeCatalogTab = "games", categoryValue = "";
+var sharedMeta = {};
 var playsMap = {}; // url -> play count (from API or local fallback)
 var localPlays = {}; // fallback when API unavailable
 var myChatName = localStorage.getItem("kn_chat_name") || "";
@@ -504,7 +521,8 @@ function render(){
  var shown=q?all.filter(function(e){var m=getMeta(e.g);return (e.g.name+" "+e.g.url+" "+m.series+" "+m.genre.join(" ")).toLowerCase().indexOf(q)!==-1;}):all.slice();
  if(activeCatalogTab==="series")shown=shown.filter(function(e){var v=getMeta(e.g).series;return v&&(!categoryValue||v===categoryValue);});
  if(activeCatalogTab==="genre")shown=shown.filter(function(e){return !categoryValue||getMeta(e.g).genre.indexOf(categoryValue)!==-1;});
- if(sortMode==="plays"||activeCatalogTab==="popular")shown.sort(function(a,b){return getPlays(b.g.url)-getPlays(a.g.url);});
+ if(activeCatalogTab==="popular")shown.sort(function(a,b){var af=getMeta(a.g).featured?1:0,bf=getMeta(b.g).featured?1:0;return bf-af||getPlays(b.g.url)-getPlays(a.g.url);});
+ else if(sortMode==="plays")shown.sort(function(a,b){return getPlays(b.g.url)-getPlays(a.g.url);});
  else if(sortMode==="name")shown.sort(function(a,b){return a.g.name.localeCompare(b.g.name,"ja");});
  var frag=document.createDocumentFragment();shown.forEach(function(e){frag.appendChild(makeCard(e.g,e.r));});
  if(!shown.length){var m=document.createElement("p");m.className="empty";m.textContent="条件に合うゲームが見つかりません。";frag.appendChild(m);}
@@ -611,6 +629,7 @@ function refreshPlays(){
 render();
 refresh(true);
 refreshPlays();
+loadSharedMeta();
 setInterval(function(){ if(!document.hidden){ refresh(false); refreshPlays(); } }, 8000);
 document.addEventListener("visibilitychange", function(){ if(!document.hidden){ refresh(false); refreshPlays(); } });
 
@@ -621,7 +640,7 @@ function closeAdmin(){
   fetch(API_BASE + "/api/admin/logout", {method:"POST", credentials:"same-origin"}).catch(function(){});
   admin.classList.remove("on");
   unlocked = false; gpw.value = "";
-  loginbox.hidden = false; addform.hidden = true; amsg.textContent = "";
+  loginbox.hidden = false; addform.hidden = true; $("catalog-editor").hidden = true; amsg.textContent = "";
   render();
 }
 
@@ -645,7 +664,8 @@ function login(){
     return r.json();
   }).then(function(){
     unlocked = true;
-    loginbox.hidden = true; addform.hidden = false; amsg.textContent = "";
+    loginbox.hidden = true; addform.hidden = false; $("catalog-editor").hidden = false; amsg.textContent = "";
+    populateMetaEditor();
     $("gname").focus();
     render();
   }).catch(function(e){
