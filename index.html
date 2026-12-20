@@ -527,7 +527,7 @@ var catalogMeta = {
 };
 function getMeta(g){
  var base=catalogMeta[g.name]||{},saved=sharedMeta[g.url]||{};
- var hr=typeof hlData==="object"&&hlData.items?hlData.items["s:"+g.url]:null;
+ var hr=typeof hlData==="object"&&hlData.items?(hlData.items["s:"+g.url]||(g.id?hlData.items["r:"+g.id]:null)):null;
  var hv=hr?((hr.manual&&hr.manual.description)||(hr.auto&&hr.auto.description)||""):"";
  var description=typeof saved.description==="string"&&saved.description.trim()?saved.description:(g.description||hv||"");
  return {series:saved.series!==undefined?saved.series:(base.series||""),genre:Array.isArray(saved.genre)?saved.genre:(base.genre||["その他"]),featured:!!saved.featured,image:typeof saved.image==="string"?saved.image:"",description:description};
