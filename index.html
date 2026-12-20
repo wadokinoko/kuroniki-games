@@ -1021,16 +1021,17 @@ $("ssave").onclick=function(){
   const e=entries().find(x=>x.key===editKey);if(!e)return;
   const image=$("hlf-img").value.trim();if(image&&!validImage(image)){status("背景画像URLはhttps://から始めてね。");return;}
   const fields={title:$("hlf-title").value.trim(),catch:$("hlf-catch").value.trim(),description:$("hlf-desc").value.trim(),genre:$("hlf-genre").value.trim(),tags:$("hlf-tags").value.split(/[,、，]+/).map(x=>x.trim()).filter(Boolean),features:$("hlf-feat").value.split("\n").map(x=>x.trim()).filter(Boolean),image};
-  api({action:"update",key:editKey,fields}).then(load).then(()=>status("紹介内容を保存したよ。")).catch(err=>status(err.message==="auth"?"認証が切れたよ。":"保存できなかったよ。"));
+  api({action:"update",key:editKey,name:e.g.name,fields}).then(load).then(()=>status("紹介内容を保存したよ。")).catch(err=>status(err.message==="auth"?"認証が切れたよ。":"保存できなかったよ。"));
  };
  $("hlregen").onclick=()=>{
   const e=entries().find(x=>x.key===editKey);if(!e)return;
-  api({action:"regenerate",key:editKey,resetManual:$("hlreset").checked}).then(load).then(()=>{edit(e);status("自動生成内容を更新したよ。");}).catch(()=>status("再生成できなかったよ。"));
+  api({action:"regenerate",key:editKey,name:e.g.name,resetManual:$("hlreset").checked}).then(load).then(()=>{edit(e);status("自動生成内容を更新したよ。");}).catch(()=>status("再生成できなかったよ。"));
  };
  $("hlgen").onclick=()=>{
   const list=entries().filter(e=>!data.items[e.key]||!data.items[e.key].auto);
   if(!list.length){status("未生成のゲームはないよ。");return;}
-  api({action:"generate",games:list.map(e=>({key:e.key,name:e.g.name}))}).then(load).then(()=>status("未生成の紹介内容を作成したよ。")).catch(()=>status("一括生成できなかったよ。"));
+  const batches=[];for(let i=0;i<list.length;i+=20)batches.push(list.slice(i,i+20));
+  batches.reduce((p,b)=>p.then(()=>api({action:"generate",games:b.map(e=>({key:e.key,name:e.g.name}))})),Promise.resolve()).then(load).then(()=>status("未生成の紹介内容を作成したよ。")).catch(()=>status("一括生成できなかったよ。"));
  };
  $("hlclose").onclick=()=>$("hleditor").hidden=true;
  $("hlprev").onclick=()=>{if(!slides.length)return;slideIndex=(slideIndex+slides.length-1)%slides.length;drawHero();};
