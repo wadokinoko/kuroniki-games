@@ -225,6 +225,11 @@ iframe{width:100%;height:70vh;min-height:420px;border:1px solid var(--accent);bo
 #admin .mv:disabled{opacity:.3}
 .srow.drag{opacity:.65;border-color:var(--accent)}
 body.sorting-drag{user-select:none}
+
+/* ハイライト */
+#hero{position:relative;margin:18px 0 24px;min-height:250px;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:linear-gradient(120deg,#101b35,#253d67 55%,#111827);color:#fff}
+#hero[hidden]{display:none}#hero .hero-bg{position:absolute;inset:0;background-size:cover;background-position:center;opacity:.38}#hero .hero-shade{position:absolute;inset:0;background:linear-gradient(90deg,rgba(5,8,18,.94),rgba(5,8,18,.45))}#hero .hero-content{position:relative;z-index:1;padding:28px;max-width:760px}#hero .hero-kicker{font-size:.75rem;letter-spacing:.16em;color:#b7d4ff}#hero h2{font-size:clamp(1.5rem,4vw,2.5rem);margin:8px 0}#hero p{color:#e1e9f8;line-height:1.7}#hero .hero-nav{display:flex;gap:8px;align-items:center;margin-top:16px}#hero .hero-nav button{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.3);color:#fff;padding:7px 12px}#hero .hero-dots{font-size:.8rem;color:#d6e5ff;margin-left:4px}
+#hlbox{margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}#hlbox h3{margin:0 0 8px}#hlbox .hl-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:9px;margin:6px 0;border:1px solid var(--line);border-radius:8px}#hlbox .hl-row .hl-name{flex:1;min-width:140px}#hlbox .hl-row small{display:block;color:var(--muted)}#hlbox .hl-row button{padding:6px 9px}#hl-editor{padding:12px;border:1px solid var(--line);border-radius:10px;margin-top:12px}#hl-editor[hidden]{display:none}#hl-editor input,#hl-editor textarea{width:100%;margin:4px 0 10px}#hl-editor textarea{min-height:70px}#hl-status{font-size:.85rem;color:var(--muted);min-height:1.4em}
 </style>
 </head>
 <body>
@@ -237,7 +242,7 @@ body.sorting-drag{user-select:none}
   <div class="search"><input id="q" type="search" placeholder="ゲームを検索" aria-label="ゲームを検索" autocomplete="off"></div>
 </header>
 
-<div class="tabs" id="main-tabs">
+<section id="hero" hidden aria-label="ピックアップゲーム"><div class="hero-bg" id="hero-bg"></div><div class="hero-shade"></div><div class="hero-content"><div class="hero-kicker">FEATURED GAMES</div><h2 id="hero-title"></h2><p id="hero-desc"></p><div class="actions"><button type="button" id="hero-play">ここで遊ぶ</button><a class="btn" id="hero-new" target="_blank" rel="noopener">新しいタブ</a></div><div class="hero-nav"><button type="button" id="hero-prev">前へ</button><button type="button" id="hero-next">次へ</button><span class="hero-dots" id="hero-count"></span></div></div></section>\n<div class="tabs" id="main-tabs">
   <button type="button" class="tab active" data-tab="games">すべて</button>
   <button type="button" class="tab" data-tab="popular">人気作品</button>
   <button type="button" class="tab" data-tab="series">シリーズ</button>
@@ -955,6 +960,30 @@ $("ssave").onclick=function(){
  .catch(function(e){$("smsg").textContent=e.message==="auth"?"認証が切れたよ。管理パネルを開き直してね。":"保存できなかったよ。元の表示順は維持されているよ。";})
  .then(function(){sortSaving=false;drawSortEditor();});
 };
+
+/* --- ハイライト機能 --- */
+(function(){
+ const $=id=>document.getElementById(id);let data={items:{},pinned:[]},slides=[],index=0,editKey=null;
+ const keyOf=e=>e.r?'r:'+e.g.id:'s:'+e.g.url;
+ const entries=()=>getAllGames().map(e=>({key:keyOf(e),g:e.g}));
+ const view=k=>{const r=data.items[k]||{};return Object.assign({},r.auto||{},r.manual||{});};
+ const escUrl=u=>/^https:\/\//i.test(u||'')?u:'';
+ function status(t){$('hl-status').textContent=t||'';}
+ function api(payload){return fetch(API_BASE+'/api/highlights',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify(payload)}).then(r=>{if(r.status===401)throw Error('auth');if(!r.ok)throw Error('server');return r.json();});}
+ function load(){return fetch(API_BASE+'/api/highlights',{cache:'no-store'}).then(r=>r.ok?r.json():{}).then(d=>{data={items:d.items||{},pinned:Array.isArray(d.pinned)?d.pinned:[]};drawHero();drawAdmin();}).catch(()=>{});}
+ function drawHero(){const all=entries(),by={};all.forEach(e=>by[e.key]=e);slides=data.pinned.filter(k=>by[k]).map(k=>by[k]);if(!slides.length)slides=all.slice().sort((a,b)=>getPlays(b.g.url)-getPlays(a.g.url)).slice(0,Math.min(3,all.length));if(!slides.length){$('hero').hidden=true;return;}index=Math.min(index,slides.length-1);const e=slides[index],v=view(e.key);$('hero').hidden=false;$('hero-title').textContent=v.title||e.g.name;$('hero-desc').textContent=v.description||v.catch||'お気に入りのゲームを見つけよう。';$('hero-bg').style.backgroundImage=escUrl(v.image)?'url("'+v.image.replace(/[\"\\]/g,'')+'")':'';$('hero-count').textContent=(index+1)+' / '+slides.length;$('hero-play').onclick=()=>openGame(e.g);$('hero-new').href=e.g.url;}
+ function row(e,pinned){const r=document.createElement('div');r.className='hl-row';const n=document.createElement('div');n.className='hl-name';n.textContent=e.g.name;const small=document.createElement('small');small.textContent=e.g.url;n.appendChild(small);r.appendChild(n);const b=(t,fn)=>{const x=document.createElement('button');x.type='button';x.textContent=t;x.onclick=fn;r.appendChild(x);};if(pinned){b('↑',()=>move(e.key,-1));b('↓',()=>move(e.key,1));}b(pinned?'掲載解除':'掲載',()=>api({action:'feature',key:e.key,featured:!pinned}).then(load).catch(err=>status(err.message==='auth'?'認証が切れたよ。管理パネルを開き直してね。':'保存できなかったよ。')));b('編集',()=>edit(e));return r;}
+ function drawAdmin(){if(!$('hlbox')||!unlocked)return;$('hlbox').hidden=false;const all=entries(),by={};all.forEach(e=>by[e.key]=e);$('hl-pinned').textContent='';$('hl-all').textContent='';data.pinned.filter(k=>by[k]).forEach(k=>$('hl-pinned').appendChild(row(by[k],true)));all.forEach(e=>$('hl-all').appendChild(row(e,data.pinned.includes(e.key))));}
+ function move(k,d){const a=data.pinned.slice(),i=a.indexOf(k),j=i+d;if(j<0||j>=a.length)return;a.splice(i,1);a.splice(j,0,k);api({action:'reorder',pinned:a}).then(load).catch(()=>status('順番を保存できなかったよ。'));}
+ function edit(e){editKey=e.key;const v=view(e.key);$('hl-edit-name').textContent='編集: '+e.g.name;$('hl-title').value=v.title||'';$('hl-catch').value=v.catch||'';$('hl-description').value=v.description||'';$('hl-genre').value=v.genre||'';$('hl-tags').value=(v.tags||[]).join(', ');$('hl-features').value=(v.features||[]).join('\n');$('hl-image').value=v.image||'';$('hl-editor').hidden=false;}
+ $('hl-save').onclick=()=>{const e=entries().find(x=>x.key===editKey);if(!e)return;const image=$('hl-image').value.trim();if(image&&!escUrl(image)){status('背景画像URLはhttps://から始めてね。');return;}const fields={title:$('hl-title').value.trim(),'catch':$('hl-catch').value.trim(),description:$('hl-description').value.trim(),genre:$('hl-genre').value.trim(),tags:$('hl-tags').value.split(/[,、，]+/).map(x=>x.trim()).filter(Boolean),features:$('hl-features').value.split('\n').map(x=>x.trim()).filter(Boolean),image};status('保存中...');api({action:'update',key:editKey,name:e.g.name,fields}).then(()=>load()).then(()=>status('紹介内容を保存したよ。')).catch(()=>status('保存できなかったよ。'));};
+ $('hl-regenerate').onclick=()=>{const e=entries().find(x=>x.key===editKey);if(!e)return;api({action:'regenerate',key:editKey,name:e.g.name,resetManual:true}).then(load).then(()=>{edit(e);status('自動生成し直したよ。');}).catch(()=>status('再生成できなかったよ。'));};
+ $('hl-editor-close').onclick=()=>$('hl-editor').hidden=true;$('hero-prev').onclick=()=>{index=(index+slides.length-1)%slides.length;drawHero();};$('hero-next').onclick=()=>{index=(index+1)%slides.length;drawHero();};
+ const oldRender=render;render=function(){oldRender();drawHero();drawAdmin();};
+ const oldClose=closeAdmin;closeAdmin=function(){oldClose();$('hlbox').hidden=true;$('hl-editor').hidden=true;};
+ const oldLogin=login;login=function(){oldLogin();setTimeout(()=>{if(unlocked){$('hlbox').hidden=false;load();}},500);};
+ load();setInterval(load,30000);
+})();
 </script>
 </body>
 </html>
