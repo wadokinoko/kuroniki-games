@@ -609,7 +609,7 @@ function refresh(force){
       });
       var sig = JSON.stringify(next);
       setSync("");
-      if(force || sig !== remoteSig){ remote = next; remoteSig = sig; render(); if(activeCatalogTab==="ranking") renderRanking(); }
+      if(force || sig !== remoteSig){ remote = next; remoteSig = sig; render(); if(activeCatalogTab==="ranking") renderRanking(); if(unlocked) populateMetaEditor(); }
     })
     .catch(function(){ setSync("共有リストを読み込めませんでした。"); });
 }
@@ -672,7 +672,7 @@ function login(){
   }).then(function(){
     unlocked = true;
     loginbox.hidden = true; addform.hidden = false; $("catalog-editor").hidden = false; amsg.textContent = "";
-    populateMetaEditor();
+    refresh(true).then(function(){populateMetaEditor();});
     $("gname").focus();
     render();
   }).catch(function(e){
