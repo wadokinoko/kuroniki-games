@@ -626,8 +626,8 @@ function makeCard(g, isRemote){
 }
 
 function getAllGames(){
-  return games.map(function(g){ return {g:g, r:false}; })
-    .concat(remote.map(function(g){ return {g:g, r:true}; }));
+  return games.map(function(g){ return {g:g, r:false, removable:false, key:"s:"+g.url}; })
+    .concat(remote.map(function(g){ return {g:g, r:true, removable:true, key:"r:"+g.id}; }));
 }
 
 function updateCategoryBar(){
@@ -650,6 +650,7 @@ function render(){
  var frag=document.createDocumentFragment();shown.forEach(function(e){frag.appendChild(makeCard(e.g,e.r));});
  if(!shown.length){var m=document.createElement("p");m.className="empty";m.textContent="条件に合うゲームが見つかりません。";frag.appendChild(m);}
  grid.textContent="";grid.appendChild(frag);countEl.textContent=shown.length+" / "+all.length+" 作品";updateCategoryBar();
+ if(window.hlOnList) hlOnList(all);
 }
 
 function renderRanking(){
