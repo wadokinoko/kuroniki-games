@@ -20,7 +20,9 @@ export async function onRequest(context) {
     else {
       const series = typeof body.series === "string" ? body.series.trim().slice(0, 60) : "";
       const genre = Array.isArray(body.genre) ? body.genre.filter(x => typeof x === "string").map(x => x.trim().slice(0, 40)).filter(Boolean).slice(0, 8) : [];
-      data[url] = { series, genre: genre.length ? genre : ["その他"], featured: body.featured === true };
+      const image = typeof body.image === "string" ? body.image.trim().slice(0, 1000) : "";
+      if (image && !/^https?:\/\//i.test(image)) return error("Valid image URL required");
+      data[url] = { series, genre: genre.length ? genre : ["その他"], featured: body.featured === true, image };
     }
     await env.KV.put("catalogMeta", JSON.stringify(data));
     return json({ ok: true });
