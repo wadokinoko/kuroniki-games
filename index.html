@@ -559,7 +559,7 @@ function renderRanking(){
 document.querySelectorAll("#main-tabs .tab").forEach(function(btn){
  btn.addEventListener("click",function(){
   document.querySelectorAll("#main-tabs .tab").forEach(function(t){t.classList.remove("active");});
-  btn.classList.add("active");activeCatalogTab=btn.getAttribute("data-tab");
+  btn.classList.add("active");activeCatalogTab=btn.getAttribute("data-tab");categoryValue="";
   $("games-view").style.display=activeCatalogTab==="ranking"?"none":"";
   $("ranking").classList.toggle("on",activeCatalogTab==="ranking");
   if(activeCatalogTab==="ranking")renderRanking();else render();
