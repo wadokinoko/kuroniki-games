@@ -525,12 +525,55 @@ var catalogMeta = {
 "Hextris":{series:"",genre:["パズル"]},
 "テトリス（React版）":{series:"",genre:["パズル"]}
 };
+var catalogCatchcopies = {
+"カーレースゲーム":"アクセルを踏み込め。最速のゴールは、君の先にある。",
+"Blue Sortie":"青空を切り裂き、迫る敵を撃ち抜け。",
+"Blue Sortie 2":"新たな戦場へ。進化した空で勝利をつかめ。",
+"Blue Sortie 3":"限界を超えるフライトで、戦局を変えろ。",
+"Blue Sortie 4":"一瞬の判断が、空の運命を決める。",
+"Blue Sortie 5":"雲の向こうに待つ戦場へ、再び飛び立て。",
+"Blue Sortie 6":"どこまでも広がる空を、君の戦場にしろ。",
+"BLUE SORTIE ONLINE":"風をつかんで、どこまでも。",
+"Pocket Soccer":"狙いすました一手で勝負を決めろ。",
+"Pocket Basket":"コートを駆けろ。最後の一投まで諦めるな。",
+"Pocket Tennis":"読み合いを制し、鋭い一打でポイントを奪え。",
+"Pocket Hockey":"氷上を切り裂くスピードで、ゴールをこじ開けろ。",
+"Pocket Golf":"風を読み、狙いを定めて、最高の一打を。",
+"Pocket Baseball":"一球に集中しろ。勝負を決めるのは君の一打。",
+"Pocket Dodge":"反射神経を研ぎ澄ませ。最後までコートに立て。",
+"Manager Soccer":"戦術と采配でチームを導き、頂点を目指せ。",
+"ミニサッカー 11v11":"仲間とつなぎ、全員でゴールを目指せ。",
+"World Cup PK":"国の誇りを背負い、運命の一蹴を放て。",
+"Pocket War":"戦略を練り、領地を広げ、勝利への道を切り開け。",
+"Pocket 三国志":"乱世を駆け抜け、知略で天下をつかめ。",
+"世界史ストラテジー":"歴史の分岐点を越え、自分だけの世界を築け。",
+"ドラゴン討伐の旅":"仲間と力を合わせ、伝説のドラゴンに挑め。",
+"Backrooms":"出口の見えない迷宮。静寂の奥に答えはあるのか。",
+"Uber Dangerous":"危険な道ほど、腕が試される。",
+"Night City Sandbox":"ネオンの街で、自由な夜を遊び尽くせ。",
+"BLACKOUT":"光を失った世界で、生き残る道を探せ。",
+"ORBIT":"重力の向こうへ。未知の軌道を切り開け。",
+"Ringfall Circuit":"限界のコーナーを攻めろ。勝負は最終ラップまで。",
+"Kaze Flight":"風を味方につけて、大空の彼方へ飛び立て。",
+"ピタッとタワー":"タイミングを見極めて、ぴったり積み上げろ。",
+"コインロワイヤル":"読みと運を味方に、コイン勝負を制覇しろ。",
+"Blackjack":"一枚の判断が勝敗を分ける。冷静に勝負しろ。",
+"Twin Six":"サイコロの目を読み、ひらめきで勝利をつかめ。",
+"Yurari Kohan":"湖畔の時間を楽しみ、自分だけの景色を育てよう。",
+"DJ FLOOR BURNER":"ビートを刻め。フロアの熱気を最高潮へ。",
+"レスバ道場":"言葉を磨き、切り返しで一本を取れ。",
+"2048":"数字を重ねて、思考の限界を超えていけ。",
+"Hextris":"六角形の盤面を攻略し、連鎖をつなげ。",
+"テトリス（React版）":"ブロックを見極め、積み上げた盤面を鮮やかに消せ。"
+};
 function getMeta(g){
  var base=catalogMeta[g.name]||{},saved=sharedMeta[g.url]||{};
  var hr=typeof hlData==="object"&&hlData.items?(hlData.items["s:"+g.url]||(g.id?hlData.items["r:"+g.id]:null)):null;
  var hv=hr?(typeof hlView==="function"?hlView(hr):((hr.manual&&hr.manual.catch)||(hr.auto&&hr.auto.catch)||"")):{};
  var description=typeof saved.description==="string"&&saved.description.trim()?saved.description:(g.description||((hr&&hr.manual&&hr.manual.description)||(hr&&hr.auto&&hr.auto.description)||""));
- var catchCopy=typeof saved.catch==="string"&&saved.catch.trim()?saved.catch:(typeof hv.catch==="string"?hv.catch:"");
+ var manualCatch=hr&&hr.manual&&typeof hr.manual.catch==="string"&&hr.manual.catch.trim()?hr.manual.catch:"";
+ var autoCatch=hr&&hr.auto&&typeof hr.auto.catch==="string"?hr.auto.catch:"";
+ var catchCopy=manualCatch||(typeof saved.catch==="string"&&saved.catch.trim()?saved.catch:"")||catalogCatchcopies[g.name]||autoCatch;
  return {series:saved.series!==undefined?saved.series:(base.series||""),genre:Array.isArray(saved.genre)?saved.genre:(base.genre||["その他"]),featured:!!saved.featured,image:typeof saved.image==="string"?saved.image:"",description:description,catchCopy:catchCopy};
 }
 function loadSharedMeta(){return fetch(API_BASE+"/api/catalog",{cache:"no-store"}).then(function(r){if(!r.ok)throw new Error();return r.json();}).then(function(data){sharedMeta=data&&typeof data==="object"?data:{};render();if(activeCatalogTab==="ranking")renderRanking();}).catch(function(){});}
