@@ -323,6 +323,8 @@ body.sorting-drag{user-select:none}
     <p id="smsg" role="status" class="note"></p>
   </div>
 
+  <div id="hlbox" hidden><h2 style="margin-top:22px">トップページ・ハイライト管理</h2><p class="note">掲載したゲームはトップの紹介エリアに優先表示されるよ。紹介文や背景画像も編集できる。</p><div id="hl-pinned"></div><h3>すべてのゲーム</h3><div id="hl-all"></div><div id="hl-editor" hidden><h3 id="hl-edit-name">紹介内容を編集</h3><label>表示タイトル<input id="hl-title" maxlength="60"></label><label>キャッチコピー<input id="hl-catch" maxlength="100"></label><label>紹介文<textarea id="hl-description" maxlength="400"></textarea></label><label>ジャンル<input id="hl-genre" maxlength="30"></label><label>おすすめタグ（カンマ区切り）<input id="hl-tags"></label><label>特徴（1行に1つ）<textarea id="hl-features"></textarea></label><label>背景画像URL<input id="hl-image" type="url" placeholder="https://"></label><div class="actions"><button type="button" id="hl-save" class="play">保存</button><button type="button" id="hl-regenerate" class="del">自動生成し直す</button><button type="button" id="hl-editor-close" class="del">閉じる</button></div></div><p id="hl-status" role="status" class="note"></p></div>
+
 </section>
 </main>
 
