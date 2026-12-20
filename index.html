@@ -286,6 +286,9 @@ body.sorting-drag{user-select:none}
 #hleditor .hl-prev-img{max-width:100%;height:90px;object-fit:cover;border-radius:4px;margin-top:6px;display:none;border:1px solid var(--line)}
 #hleditor .meta{color:var(--muted);font-size:.75rem;margin:0 0 6px}
 #hlmsg{font-size:.85rem;margin-top:8px;color:var(--muted);min-height:1.2em}
+
+.game-description{margin:9px 0 12px;color:var(--muted);font-size:.9rem;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
+#meta-description{width:100%;min-height:88px;resize:vertical;font:inherit;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
 </style>
 </head>
 <body>
@@ -370,6 +373,8 @@ body.sorting-drag{user-select:none}
     <input id="meta-series" type="text" placeholder="例：Pocket / Blue Sortie">
     <label for="meta-genres">ジャンル（複数可、読点またはカンマ区切り）</label>
     <input id="meta-genres" type="text" placeholder="例：スポーツ、サッカー">
+    <label for="meta-description">ゲーム説明</label>
+    <textarea id="meta-description" rows="4" maxlength="500" placeholder="ゲームの内容や遊び方を紹介"></textarea>
     <label for="meta-image">サムネイル画像URL（空欄なら画像なし）</label>
     <input id="meta-image" type="url" placeholder="https://example.com/thumbnail.jpg">
     <label style="display:flex;align-items:center;gap:8px"><input id="meta-featured" type="checkbox" style="width:auto"> 人気作品に固定表示</label>
@@ -522,7 +527,7 @@ var catalogMeta = {
 };
 function getMeta(g){
  var base=catalogMeta[g.name]||{},saved=sharedMeta[g.url]||{};
- return {series:saved.series!==undefined?saved.series:(base.series||""),genre:Array.isArray(saved.genre)?saved.genre:(base.genre||["その他"]),featured:!!saved.featured,image:typeof saved.image==="string"?saved.image:""};
+ return {series:saved.series!==undefined?saved.series:(base.series||""),genre:Array.isArray(saved.genre)?saved.genre:(base.genre||["その他"]),featured:!!saved.featured,image:typeof saved.image==="string"?saved.image:"",description:typeof saved.description==="string"?saved.description:""};
 }
 function loadSharedMeta(){return fetch(API_BASE+"/api/catalog",{cache:"no-store"}).then(function(r){if(!r.ok)throw new Error();return r.json();}).then(function(data){sharedMeta=data&&typeof data==="object"?data:{};render();if(activeCatalogTab==="ranking")renderRanking();}).catch(function(){});}
 var $ = function(id){ return document.getElementById(id); };
@@ -591,6 +596,7 @@ function makeCard(g, isRemote){
     var thumb=document.createElement("img");thumb.className="thumb";thumb.src=meta.image;thumb.alt=g.name+" のサムネイル";thumb.loading="lazy";thumb.referrerPolicy="no-referrer";
     thumb.onerror=function(){thumb.remove();};d.appendChild(thumb);
   }
+  if(meta.description){var desc=document.createElement("p");desc.className="game-description";desc.textContent=meta.description;d.appendChild(desc);}
   var tags = document.createElement("div"); tags.className = "meta-tags";
   if(meta.series){var st=document.createElement("span");st.className="meta-tag series";st.textContent=meta.series+"シリーズ";tags.appendChild(st);}
   meta.genre.forEach(function(v){var gt=document.createElement("span");gt.className="meta-tag genre";gt.textContent=v;tags.appendChild(gt);});
@@ -1388,6 +1394,51 @@ hlMsg("自動生成中...");
 hlApi({action:"regenerate", key:e.key, name:e.g.name, resetManual:reset})
 .then(function(){ return hlReload(); }).then(function(){ hlFill(e.key); hlMsg(reset ? "手動編集を破棄して再生成しました。" : "再生成しました(手動編集した項目は保持されています)。"); })
 .catch(hlFail);
+};
+
+
+/* --- 作品メタデータ編集 --- */
+function populateMetaEditor(){
+  var sel=$("meta-game"), list=applySavedOrder(getAllGames()), current=sel.value;
+  sel.textContent="";
+  list.forEach(function(e){
+    var op=document.createElement("option");op.value=e.g.url;op.textContent=e.g.name;sel.appendChild(op);
+  });
+  if(current && list.some(function(e){return e.g.url===current;})) sel.value=current;
+  fillMetaEditor();
+}
+function fillMetaEditor(){
+  var g=getAllGames().map(function(e){return e.g;}).filter(function(x){return x.url===$("meta-game").value;})[0];
+  if(!g)return;
+  var m=getMeta(g);
+  $("meta-series").value=m.series;
+  $("meta-genres").value=m.genre.join("、");
+  $("meta-description").value=m.description;
+  $("meta-image").value=m.image;
+  $("meta-featured").checked=m.featured;
+}
+$("meta-game").addEventListener("change",fillMetaEditor);
+$("meta-save").onclick=function(){
+  var url=$("meta-game").value;if(!url)return;
+  var image=$("meta-image").value.trim();
+  if(image && !/^https?:\/\//i.test(image)){amsg.textContent="画像URLは http:// または https:// で入力してね。";return;}
+  var genres=$("meta-genres").value.split(/[,、，]+/).map(function(x){return x.trim();}).filter(Boolean);
+  var payload={url:url,series:$("meta-series").value,genre:genres,description:$("meta-description").value.trim(),image:image,featured:$("meta-featured").checked};
+  var btn=$("meta-save");btn.disabled=true;amsg.textContent="保存中...";
+  fetch(API_BASE+"/api/catalog",{method:"POST",headers:{"Content-Type":"application/json"},credentials:"same-origin",body:JSON.stringify(payload)})
+    .then(function(r){if(!r.ok)throw new Error();return r.json();})
+    .then(function(){return loadSharedMeta();})
+    .then(function(){amsg.textContent="作品情報を保存したよ。全員の画面に反映されるよ。";})
+    .catch(function(){amsg.textContent="保存できませんでした。管理者ログインを確認してね。";})
+    .then(function(){btn.disabled=false;});
+};
+$("meta-reset").onclick=function(){
+  var url=$("meta-game").value;if(!url)return;
+  if(!window.confirm("この作品の分類・説明・画像設定を初期状態に戻す？"))return;
+  fetch(API_BASE+"/api/catalog",{method:"DELETE",headers:{"Content-Type":"application/json"},credentials:"same-origin",body:JSON.stringify({url:url})})
+    .then(function(r){if(!r.ok)throw new Error();return loadSharedMeta();})
+    .then(function(){fillMetaEditor();amsg.textContent="初期状態に戻したよ。";})
+    .catch(function(){amsg.textContent="リセットできませんでした。";});
 };
 
 </script>
