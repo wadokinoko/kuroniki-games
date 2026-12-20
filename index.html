@@ -212,6 +212,19 @@ iframe{width:100%;height:70vh;min-height:420px;border:1px solid var(--accent);bo
 .chat-empty{text-align:center;color:var(--muted);font-size:.85rem;padding:20px 0}
 
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+
+/* 管理者向け並び順編集 */
+#sortbox{margin-top:18px;border-top:1px solid var(--line);padding-top:14px}
+#slist{list-style:none;padding:0;margin:10px 0;display:flex;flex-direction:column;gap:6px}
+.srow{display:flex;align-items:center;gap:8px;padding:6px;border:1px solid var(--line);background:var(--surface);min-height:48px}
+.srow.moved{border-left:4px solid var(--accent)}
+.grip{cursor:grab;touch-action:none;padding:8px;color:var(--accent);font-size:1.1rem}
+.sname{flex:1;min-width:0;overflow-wrap:anywhere}
+.sname small{display:block;color:var(--muted);font-size:.7rem}
+#admin .mv{min-width:38px;padding:6px;border:1px solid var(--line);background:transparent;color:var(--ink)}
+#admin .mv:disabled{opacity:.3}
+.srow.drag{opacity:.65;border-color:var(--accent)}
+body.sorting-drag{user-select:none}
 </style>
 </head>
 <body>
@@ -297,6 +310,14 @@ iframe{width:100%;height:70vh;min-height:420px;border:1px solid var(--accent);bo
     <p class="note">保存した分類と特集設定は全員に共有されるよ。</p>
   </div>
   <div id="amsg" role="status"></div>
+  <div id="sortbox" hidden>
+    <h2 style="margin-top:22px">ゲームの並び順</h2>
+    <p class="note">左の持ち手をドラッグ、または上下ボタンで移動。保存すると全員の画面に反映されるよ。</p>
+    <ol id="slist"></ol>
+    <div class="actions"><button type="button" class="play" id="ssave" disabled>並び順を保存</button><button type="button" class="del" id="scancel" disabled>キャンセル</button></div>
+    <p id="smsg" role="status" class="note"></p>
+  </div>
+
 </section>
 </main>
 
@@ -524,7 +545,7 @@ function updateCategoryBar(){
  sel.value=categoryValue;bar.hidden=!(activeCatalogTab==="series"||activeCatalogTab==="genre");
 }
 function render(){
- var all=getAllGames(),q=query.toLowerCase();
+ var all=applySavedOrder(getAllGames()),q=query.toLowerCase();
  var shown=q?all.filter(function(e){var m=getMeta(e.g);return (e.g.name+" "+e.g.url+" "+m.series+" "+m.genre.join(" ")).toLowerCase().indexOf(q)!==-1;}):all.slice();
  if(activeCatalogTab==="series")shown=shown.filter(function(e){var v=getMeta(e.g).series;return v&&(!categoryValue||v===categoryValue);});
  if(activeCatalogTab==="genre")shown=shown.filter(function(e){return !categoryValue||getMeta(e.g).genre.indexOf(categoryValue)!==-1;});
@@ -601,12 +622,18 @@ qEl.addEventListener("input", function(){ query = qEl.value.trim(); render(); })
 
 /* --- 共有リスト取得 + 自動更新（変化があるときだけ再描画） --- */
 function refresh(force){
-  return fetch(API_BASE + "/api/games", {cache:"no-store"})
+  return Promise.all([
+    fetch(API_BASE + "/api/games", {cache:"no-store"}).then(function(r){if(!r.ok)throw new Error();return r.json();}),
+    fetch(API_BASE + "/api/games-order", {cache:"no-store"}).then(function(r){if(!r.ok)throw new Error();return r.json();}).catch(function(){return null;})
+  ])
     .then(function(r){ if(!r.ok) throw new Error(); return r.json(); })
-    .then(function(list){
+    .then(function(results){
+      var list=results[0];
       var next = (Array.isArray(list) ? list : []).filter(function(g){
         return g && g.name && /^https?:\/\//i.test(g.url);
       });
+      if(Array.isArray(results[1])) savedOrder=results[1].filter(function(k){return typeof k==="string";});
+      if(unlocked) syncSortEditor();
       var sig = JSON.stringify(next);
       setSync("");
       if(force || sig !== remoteSig){ remote = next; remoteSig = sig; render(); if(activeCatalogTab==="ranking") renderRanking(); if(unlocked) populateMetaEditor(); }
@@ -647,7 +674,7 @@ function closeAdmin(){
   fetch(API_BASE + "/api/admin/logout", {method:"POST", credentials:"same-origin"}).catch(function(){});
   admin.classList.remove("on");
   unlocked = false; gpw.value = "";
-  loginbox.hidden = false; addform.hidden = true; $("catalog-editor").hidden = true; amsg.textContent = "";
+  loginbox.hidden = false; addform.hidden = true; $("catalog-editor").hidden = true; amsg.textContent = ""; $("sortbox").hidden=true; sortDirty=false;
   render();
 }
 
@@ -671,7 +698,7 @@ function login(){
     return r.json();
   }).then(function(){
     unlocked = true;
-    loginbox.hidden = true; addform.hidden = false; $("catalog-editor").hidden = false; amsg.textContent = "";
+    loginbox.hidden = true; addform.hidden = false; $("catalog-editor").hidden = false; amsg.textContent = ""; $("sortbox").hidden=false; syncSortEditor();
     refresh(true).then(function(){populateMetaEditor();});
     $("gname").focus();
     render();
@@ -851,6 +878,83 @@ $("chat-close").onclick = closeChat;
 
 // 初期チャット取得（バッジ用）
 setTimeout(fetchChat, 1500);
+
+/* --- 共有ゲーム順序 --- */
+var savedOrder=[], sortWork=[], sortOriginal=[], sortDirty=false, sortSaving=false, dragRow=null;
+function gameKey(e){return e.r?"r:"+e.g.id:"s:"+e.g.url;}
+function applySavedOrder(entries){
+ var pos={};savedOrder.forEach(function(k,i){if(!(k in pos))pos[k]=i;});
+ return entries.slice().sort(function(a,b){
+  var ka=gameKey(a),kb=gameKey(b),ia=ka in pos?pos[ka]:999999,ib=kb in pos?pos[kb]:999999;
+  return ia-ib;
+ });
+}
+function syncSortEditor(){
+ if(!unlocked)return;
+ var entries=applySavedOrder(getAllGames()),keys=entries.map(gameKey);
+ sortOriginal=keys.slice();
+ if(!sortDirty)sortWork=keys.slice();
+ else{
+  var valid={};keys.forEach(function(k){valid[k]=1;});
+  sortWork=sortWork.filter(function(k){return valid[k];});
+  keys.forEach(function(k){if(sortWork.indexOf(k)<0)sortWork.push(k);});
+ }
+ drawSortEditor();
+}
+function drawSortEditor(){
+ var list=$("slist");list.textContent="";
+ var map={};getAllGames().forEach(function(e){map[gameKey(e)]=e;});
+ sortWork.forEach(function(k,i){
+  var e=map[k];if(!e)return;
+  var li=document.createElement("li");li.className="srow";li.dataset.key=k;
+  if(sortOriginal[i]!==k)li.classList.add("moved");
+  var grip=document.createElement("span");grip.className="grip";grip.textContent="⠿";grip.title="ドラッグして移動";
+  var name=document.createElement("span");name.className="sname";name.textContent=(i+1)+". "+e.g.name;
+  var sub=document.createElement("small");sub.textContent=e.g.url;name.appendChild(sub);
+  var up=document.createElement("button");up.type="button";up.className="mv";up.textContent="↑";up.disabled=i===0;up.setAttribute("aria-label","上へ移動");
+  var down=document.createElement("button");down.type="button";down.className="mv";down.textContent="↓";down.disabled=i===sortWork.length-1;down.setAttribute("aria-label","下へ移動");
+  li.appendChild(grip);li.appendChild(name);li.appendChild(up);li.appendChild(down);list.appendChild(li);
+ });
+ $("ssave").disabled=sortSaving||!sortDirty;
+ $("scancel").disabled=sortSaving||!sortDirty;
+}
+function moveSortRow(li,delta){
+ var i=Array.prototype.indexOf.call(li.parentNode.children,li),j=i+delta;
+ if(j<0||j>=sortWork.length)return;
+ var tmp=sortWork[i];sortWork[i]=sortWork[j];sortWork[j]=tmp;sortDirty=true;drawSortEditor();
+}
+$("slist").addEventListener("click",function(e){
+ var b=e.target.closest(".mv");if(!b||sortSaving)return;
+ moveSortRow(b.closest("li"),b.textContent==="↑"?-1:1);
+});
+$("slist").addEventListener("pointerdown",function(e){
+ var grip=e.target.closest(".grip");if(!grip||sortSaving||e.button!==0)return;
+ dragRow=grip.closest("li");dragRow.classList.add("drag");document.body.classList.add("sorting-drag");
+ try{dragRow.setPointerCapture(e.pointerId);}catch(_){}
+});
+$("slist").addEventListener("pointermove",function(e){
+ if(!dragRow)return;
+ var rows=Array.prototype.filter.call($("slist").children,function(x){return x!==dragRow;});
+ var before=null;rows.some(function(row){var r=row.getBoundingClientRect();if(e.clientY<r.top+r.height/2){before=row;return true;}return false;});
+ if(before)$("slist").insertBefore(dragRow,before);else $("slist").appendChild(dragRow);
+});
+function finishSortDrag(){
+ if(!dragRow)return;dragRow.classList.remove("drag");dragRow=null;document.body.classList.remove("sorting-drag");
+ sortWork=Array.prototype.map.call($("slist").children,function(li){return li.dataset.key;});
+ sortDirty=!sortWork.every(function(k,i){return k===sortOriginal[i];});drawSortEditor();
+}
+$("slist").addEventListener("pointerup",finishSortDrag);
+$("slist").addEventListener("pointercancel",finishSortDrag);
+$("scancel").onclick=function(){if(sortSaving)return;sortWork=sortOriginal.slice();sortDirty=false;$("smsg").textContent="変更を取り消したよ。";drawSortEditor();};
+$("ssave").onclick=function(){
+ if(sortSaving||!sortDirty)return;sortSaving=true;drawSortEditor();$("smsg").textContent="保存中...";
+ var sent=sortWork.slice();
+ fetch(API_BASE+"/api/games-order",{method:"PUT",headers:{"Content-Type":"application/json"},credentials:"same-origin",body:JSON.stringify({order:sent})})
+ .then(function(r){if(r.status===401)throw new Error("auth");if(!r.ok)throw new Error("save");return r.json();})
+ .then(function(d){savedOrder=Array.isArray(d.order)?d.order:sent;sortOriginal=savedOrder.slice();sortWork=sortOriginal.slice();sortDirty=false;$("smsg").textContent="保存完了。全員の画面に反映されるよ。";render();})
+ .catch(function(e){$("smsg").textContent=e.message==="auth"?"認証が切れたよ。管理パネルを開き直してね。":"保存できなかったよ。元の表示順は維持されているよ。";})
+ .then(function(){sortSaving=false;drawSortEditor();});
+};
 </script>
 </body>
 </html>
