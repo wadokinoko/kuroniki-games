@@ -965,28 +965,82 @@ $("ssave").onclick=function(){
 
 /* --- ハイライト機能 --- */
 (function(){
- const $=id=>document.getElementById(id);let data={items:{},pinned:[]},slides=[],index=0,editKey=null;
- const keyOf=e=>e.r?'r:'+e.g.id:'s:'+e.g.url;
- const entries=()=>getAllGames().map(e=>({key:keyOf(e),g:e.g}));
+ const $=id=>document.getElementById(id);
+ let data={items:{},pinned:[]},slides=[],slideIndex=0,editKey=null;
+ const keyOf=e=>e.removable?"r:"+e.g.id:"s:"+e.g.url;
+ const entries=()=>allGames().map(e=>({key:e.key,g:e.g,removable:e.removable}));
  const view=k=>{const r=data.items[k]||{};return Object.assign({},r.auto||{},r.manual||{});};
- const escUrl=u=>/^https:\/\//i.test(u||'')?u:'';
- function status(t){$('hl-status').textContent=t||'';}
- function api(payload){return fetch(API_BASE+'/api/highlights',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify(payload)}).then(r=>{if(r.status===401)throw Error('auth');if(!r.ok)throw Error('server');return r.json();});}
- function load(){return fetch(API_BASE+'/api/highlights',{cache:'no-store'}).then(r=>r.ok?r.json():{}).then(d=>{data={items:d.items||{},pinned:Array.isArray(d.pinned)?d.pinned:[]};drawHero();drawAdmin();}).catch(()=>{});}
- function drawHero(){const all=entries(),by={};all.forEach(e=>by[e.key]=e);slides=data.pinned.filter(k=>by[k]).map(k=>by[k]);if(!slides.length)slides=all.slice().sort((a,b)=>getPlays(b.g.url)-getPlays(a.g.url)).slice(0,Math.min(3,all.length));if(!slides.length){$('hero').hidden=true;return;}index=Math.min(index,slides.length-1);const e=slides[index],v=view(e.key);$('hero').hidden=false;$('hero-title').textContent=v.title||e.g.name;$('hero-desc').textContent=v.description||v.catch||'お気に入りのゲームを見つけよう。';$('hero-bg').style.backgroundImage=escUrl(v.image)?'url("'+v.image.replace(/[\"\\]/g,'')+'")':'';$('hero-count').textContent=(index+1)+' / '+slides.length;$('hero-play').onclick=()=>openGame(e.g);$('hero-new').href=e.g.url;}
- function row(e,pinned){const r=document.createElement('div');r.className='hl-row';const n=document.createElement('div');n.className='hl-name';n.textContent=e.g.name;const small=document.createElement('small');small.textContent=e.g.url;n.appendChild(small);r.appendChild(n);const b=(t,fn)=>{const x=document.createElement('button');x.type='button';x.textContent=t;x.onclick=fn;r.appendChild(x);};if(pinned){b('↑',()=>move(e.key,-1));b('↓',()=>move(e.key,1));}b(pinned?'掲載解除':'掲載',()=>api({action:'feature',key:e.key,featured:!pinned}).then(load).catch(err=>status(err.message==='auth'?'認証が切れたよ。管理パネルを開き直してね。':'保存できなかったよ。')));b('編集',()=>edit(e));return r;}
- function drawAdmin(){if(!$('hlbox')||!unlocked)return;$('hlbox').hidden=false;const all=entries(),by={};all.forEach(e=>by[e.key]=e);$('hl-pinned').textContent='';$('hl-all').textContent='';data.pinned.filter(k=>by[k]).forEach(k=>$('hl-pinned').appendChild(row(by[k],true)));all.forEach(e=>$('hl-all').appendChild(row(e,data.pinned.includes(e.key))));}
- function move(k,d){const a=data.pinned.slice(),i=a.indexOf(k),j=i+d;if(j<0||j>=a.length)return;a.splice(i,1);a.splice(j,0,k);api({action:'reorder',pinned:a}).then(load).catch(()=>status('順番を保存できなかったよ。'));}
- function edit(e){editKey=e.key;const v=view(e.key);$('hl-edit-name').textContent='編集: '+e.g.name;$('hl-title').value=v.title||'';$('hl-catch').value=v.catch||'';$('hl-description').value=v.description||'';$('hl-genre').value=v.genre||'';$('hl-tags').value=(v.tags||[]).join(', ');$('hl-features').value=(v.features||[]).join('\n');$('hl-image').value=v.image||'';$('hl-editor').hidden=false;}
- $('hl-generate-all').onclick=()=>{const list=entries().filter(e=>!data.items[e.key]||data.items[e.key].virtual);if(!list.length){status('未生成のゲームはないよ。');return;}status('紹介文を生成中...');const batches=[];for(let i=0;i<list.length;i+=20)batches.push(list.slice(i,i+20));batches.reduce((p,b)=>p.then(()=>api({action:'generate',isNew:false,games:b.map(e=>({key:e.key,name:e.g.name}))})),Promise.resolve()).then(load).then(()=>status('未生成の紹介文を生成したよ。')).catch(()=>status('一括生成できなかったよ。'));};
- $('hl-save').onclick=()=>{const e=entries().find(x=>x.key===editKey);if(!e)return;const image=$('hl-image').value.trim();if(image&&!escUrl(image)){status('背景画像URLはhttps://から始めてね。');return;}const fields={title:$('hl-title').value.trim(),'catch':$('hl-catch').value.trim(),description:$('hl-description').value.trim(),genre:$('hl-genre').value.trim(),tags:$('hl-tags').value.split(/[,、，]+/).map(x=>x.trim()).filter(Boolean),features:$('hl-features').value.split('\n').map(x=>x.trim()).filter(Boolean),image};status('保存中...');api({action:'update',key:editKey,name:e.g.name,fields}).then(()=>load()).then(()=>status('紹介内容を保存したよ。')).catch(()=>status('保存できなかったよ。'));};
- $('hl-regenerate').onclick=()=>{const e=entries().find(x=>x.key===editKey);if(!e)return;api({action:'regenerate',key:editKey,name:e.g.name,resetManual:true}).then(load).then(()=>{edit(e);status('自動生成し直したよ。');}).catch(()=>status('再生成できなかったよ。'));};
- $('hl-editor-close').onclick=()=>$('hl-editor').hidden=true;$('hero-prev').onclick=()=>{index=(index+slides.length-1)%slides.length;drawHero();};$('hero-next').onclick=()=>{index=(index+1)%slides.length;drawHero();};
- const oldRender=render;render=function(){oldRender();drawHero();drawAdmin();};
- const oldClose=closeAdmin;closeAdmin=function(){oldClose();$('hlbox').hidden=true;$('hl-editor').hidden=true;};
- const oldLogin=login;login=function(){oldLogin();setTimeout(()=>{if(unlocked){$('hlbox').hidden=false;load();}},500);};
+ const validImage=u=>/^https:\/\//i.test(u||"");
+ const status=t=>{$("hlmsg").textContent=t||"";};
+ function api(payload){return fetch("/api/highlights",{method:"POST",headers:{"Content-Type":"application/json"},credentials:"same-origin",body:JSON.stringify(payload)}).then(r=>{if(r.status===401)throw Error("auth");if(!r.ok)throw Error("server");return r.json();});}
+ function fallback(e){const name=e.g.name;return {title:name,catch:name+"をプレイしてみよう",description:name+"を楽しめる、くろニキGAMESの収録作品。気になったら今すぐプレイ。",genre:"おすすめ",tags:["PICK UP"],features:["すぐにプレイ可能","くろニキGAMES収録作品"],image:""};}
+ function load(){return fetch("/api/highlights",{cache:"no-store"}).then(r=>r.ok?r.json():{}).then(d=>{data={items:d.items||{},pinned:Array.isArray(d.pinned)?d.pinned:[]};drawHero();drawAdmin();}).catch(()=>{drawHero();});}
+ function drawHero(){
+  const all=entries(),by={};all.forEach(e=>by[e.key]=e);
+  slides=data.pinned.filter(k=>by[k]).map(k=>by[k]);
+  if(!slides.length)slides=all.slice(0,Math.min(3,all.length));
+  if(!slides.length){$("hero").hidden=true;return;}
+  slideIndex=Math.min(slideIndex,slides.length-1);
+  const e=slides[slideIndex],v=Object.assign(fallback(e),view(e.key));
+  $("hero").hidden=false;$("hero-title").textContent=v.title||e.g.name;
+  $("hero-desc").textContent=v.description||v.catch||"お気に入りのゲームを見つけよう。";
+  $("hero-bg").style.backgroundImage=validImage(v.image)?'url("'+v.image.replace(/["\\]/g,"")+'")':"";
+  $("hero-count").textContent=(slideIndex+1)+" / "+slides.length;
+  $("hero-play").onclick=()=>playGame(e.g);$("hero-new").href=e.g.url;
+ }
+ function row(e,pinned){
+  const r=document.createElement("li");r.className="hrow"+(pinned?" on":"");
+  const n=document.createElement("div");n.className="ht";n.textContent=e.g.name;
+  const small=document.createElement("small");small.textContent=e.g.url;n.appendChild(small);r.appendChild(n);
+  const btn=(label,fn)=>{const b=document.createElement("button");b.type="button";b.className="hb";b.textContent=label;b.onclick=fn;r.appendChild(b);};
+  if(pinned){btn("↑",()=>move(e.key,-1));btn("↓",()=>move(e.key,1));}
+  btn(pinned?"掲載解除":"掲載",()=>api({action:"feature",key:e.key,featured:!pinned}).then(load).catch(err=>status(err.message==="auth"?"認証が切れたよ。管理パネルを開き直してね。":"掲載状態を保存できなかったよ。")));
+  btn("編集",()=>edit(e));return r;
+ }
+ function drawAdmin(){
+  if(!$("hlbox")||!unlocked)return;
+  $("hlbox").hidden=false;$("hlpins").textContent="";$("hlall").textContent="";
+  const all=entries(),by={};all.forEach(e=>by[e.key]=e);
+  data.pinned.filter(k=>by[k]).forEach(k=>$("hlpins").appendChild(row(by[k],true)));
+  const q=$("hlfilter").value.trim().toLowerCase();
+  all.filter(e=>!q||e.g.name.toLowerCase().includes(q)).forEach(e=>$("hlall").appendChild(row(e,data.pinned.includes(e.key))));
+ }
+ function move(key,delta){const a=data.pinned.slice(),i=a.indexOf(key),j=i+delta;if(j<0||j>=a.length)return;a.splice(i,1);a.splice(j,0,key);api({action:"reorder",pinned:a}).then(load).catch(()=>status("掲載順を保存できなかったよ。"));}
+ function edit(e){
+  editKey=e.key;const v=Object.assign(fallback(e),view(e.key));
+  $("hledtitle").textContent="編集: "+e.g.name;$("hledmeta").textContent=e.g.url;
+  $("hlf-title").value=v.title||"";$("hlf-catch").value=v.catch||"";
+  $("hlf-desc").value=v.description||"";$("hlf-genre").value=v.genre||"";
+  $("hlf-tags").value=(v.tags||[]).join(", ");$("hlf-feat").value=(v.features||[]).join("\n");
+  $("hlf-img").value=v.image||"";$("hlf-prev").src=v.image||"";
+  $("hlf-prev").style.display=validImage(v.image)?"block":"none";$("hleditor").hidden=false;
+ }
+ $("hlfilter").addEventListener("input",drawAdmin);
+ $("hlf-img").addEventListener("input",()=>{const u=$("hlf-img").value.trim();$("hlf-prev").src=validImage(u)?u:"";$("hlf-prev").style.display=validImage(u)?"block":"none";});
+ $("hlsave").onclick=()=>{
+  const e=entries().find(x=>x.key===editKey);if(!e)return;
+  const image=$("hlf-img").value.trim();if(image&&!validImage(image)){status("背景画像URLはhttps://から始めてね。");return;}
+  const fields={title:$("hlf-title").value.trim(),catch:$("hlf-catch").value.trim(),description:$("hlf-desc").value.trim(),genre:$("hlf-genre").value.trim(),tags:$("hlf-tags").value.split(/[,、，]+/).map(x=>x.trim()).filter(Boolean),features:$("hlf-feat").value.split("\n").map(x=>x.trim()).filter(Boolean),image};
+  api({action:"update",key:editKey,fields}).then(load).then(()=>status("紹介内容を保存したよ。")).catch(err=>status(err.message==="auth"?"認証が切れたよ。":"保存できなかったよ。"));
+ };
+ $("hlregen").onclick=()=>{
+  const e=entries().find(x=>x.key===editKey);if(!e)return;
+  api({action:"regenerate",key:editKey,resetManual:$("hlreset").checked}).then(load).then(()=>{edit(e);status("自動生成内容を更新したよ。");}).catch(()=>status("再生成できなかったよ。"));
+ };
+ $("hlgen").onclick=()=>{
+  const list=entries().filter(e=>!data.items[e.key]||!data.items[e.key].auto);
+  if(!list.length){status("未生成のゲームはないよ。");return;}
+  api({action:"generate",games:list.map(e=>({key:e.key,name:e.g.name}))}).then(load).then(()=>status("未生成の紹介内容を作成したよ。")).catch(()=>status("一括生成できなかったよ。"));
+ };
+ $("hlclose").onclick=()=>$("hleditor").hidden=true;
+ $("hlprev").onclick=()=>{if(!slides.length)return;slideIndex=(slideIndex+slides.length-1)%slides.length;drawHero();};
+ $("hlnext").onclick=()=>{if(!slides.length)return;slideIndex=(slideIndex+1)%slides.length;drawHero();};
+ window.hlOnList=function(){drawHero();drawAdmin();};
+ const originalClose=closeAdmin;
+ closeAdmin=function(){originalClose();$("hlbox").hidden=true;$("hleditor").hidden=true;};
+ const originalLogin=login;
+ login=function(){originalLogin();setTimeout(()=>{if(unlocked){$("hlbox").hidden=false;load();}},700);};
  load();setInterval(load,30000);
-})();
-</script>
+})();</script>
 </body>
 </html>
