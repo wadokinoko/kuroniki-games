@@ -6,7 +6,7 @@ export const config = { maxDuration: 60 };
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== "POST") return res.status(405).json({ error: "method_not_allowed" });
-  if (!authorized(req)) return res.status(401).json({ error: "unauthorized" });
+  if (!(await authorized(req))) return res.status(401).json({ error: "unauthorized" });
   try {
     const result = await runFactoryBatch({ concurrency: 1, maxJobs: 1 });
     return res.status(200).json({ ok: true, ...result });
