@@ -1,3 +1,4 @@
+import { getVercelOidcToken } from "@vercel/oidc";
 import type { GameBrief, GameGenerator, GeneratedGame } from "./types.js";
 
 type GatewayPayload = { choices?: Array<{ message?: { content?: string | null } }> };
@@ -17,11 +18,11 @@ export class VercelGatewayGameGenerator implements GameGenerator {
     private readonly apiKey = process.env.AI_GATEWAY_API_KEY,
     private readonly model = process.env.AI_GENERATION_MODEL,
     private readonly endpoint = process.env.AI_GATEWAY_ENDPOINT || "https://ai-gateway.vercel.sh/v1/chat/completions",
-    private readonly requestOidcToken = process.env.VERCEL_OIDC_TOKEN
+    
   ) {}
 
   async generate(brief: GameBrief, repairContext?: string): Promise<GeneratedGame> {
-    const credential = this.apiKey || this.requestOidcToken;
+    const credential = this.apiKey || await getVercelOidcToken();
     if (!credential || !this.model) throw new Error("AI Gateway credentials or model are not configured");
     const response = await fetch(this.endpoint, {
       method: "POST",
