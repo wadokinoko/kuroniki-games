@@ -4,7 +4,8 @@ import type { GameTester, GeneratedGame, TestReport } from "./types.js";
 export class RemoteBrowserTester implements GameTester {
   constructor(
     private readonly endpoint = process.env.BROWSER_WS_ENDPOINT,
-    private readonly timeoutMs = 15000
+    private readonly timeoutMs = 15000,
+    private readonly token = process.env.BROWSER_WS_TOKEN
   ) {}
 
   async test(game: GeneratedGame): Promise<TestReport> {
@@ -13,7 +14,10 @@ export class RemoteBrowserTester implements GameTester {
     const checks: TestReport["checks"] = [];
     const runtimeErrors: string[] = [];
     try {
-      browser = await chromium.connectOverCDP(this.endpoint, { timeout: this.timeoutMs });
+      browser = await chromium.connectOverCDP(this.endpoint, {
+        timeout: this.timeoutMs,
+        headers: this.token ? { Authorization: `Bearer ${this.token}` } : undefined
+      });
       const context = await browser.newContext({ javaScriptEnabled: true });
       const page = await context.newPage();
       page.setDefaultTimeout(this.timeoutMs);
