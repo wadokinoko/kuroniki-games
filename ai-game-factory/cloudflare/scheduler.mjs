@@ -112,7 +112,7 @@ export default {
   },
 
   async scheduled(controller, env) {
-    if (!env.JOBS || !env.FACTORY_WORKER_URL || !env.FACTORY_CONTROL_TOKEN) {
+    if (!env.JOBS || !env.FACTORY_WORKER_URL || !env.FACTORY_CONTROL_TOKEN || !env.VERCEL_AUTOMATION_BYPASS_SECRET) {
       throw new Error("scheduler_configuration_missing");
     }
 
@@ -136,6 +136,7 @@ export default {
       method: "POST",
       headers: {
         Authorization: "Bearer " + env.FACTORY_CONTROL_TOKEN,
+        "x-vercel-protection-bypass": env.VERCEL_AUTOMATION_BYPASS_SECRET,
         "Content-Type": "application/json"
       },
       body: JSON.stringify({ source: "cloudflare-cron", slot: id }),
