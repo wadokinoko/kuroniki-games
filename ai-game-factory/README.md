@@ -12,9 +12,9 @@ Independent game-generation pipeline. Production catalog, admin login, and exist
 7. Publish only a passing artifact to the separate public Vercel Blob store.
 
 ## Config
-- `AI_GENERATION_ENDPOINT`
-- `AI_GENERATION_API_KEY`
-- `AI_GENERATION_MODEL`
+- `AI_GATEWAY_API_KEY`
+- `AI_GENERATION_MODEL` (provider/model identifier configured server-side)
+- `AI_GATEWAY_ENDPOINT` (optional; defaults to the Vercel AI Gateway Chat Completions endpoint)
 - `BROWSER_WS_ENDPOINT`
 - `UPSTASH_REDIS_REST_URL`
 - `UPSTASH_REDIS_REST_TOKEN`
