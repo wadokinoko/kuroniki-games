@@ -7,7 +7,7 @@ const RESULT_TTL_SECONDS = 7776000;
 const PROCESSING_LEASE_MS = 120000;
 
 export class UpstashJobStore implements JobStore {
-  private readonly url = process.env.UPSTASH_REDIS_REST_URL?.replace(/\\/$/, "");
+  private readonly url = process.env.UPSTASH_REDIS_REST_URL?.replace(/\/$/, "");
   private readonly token = process.env.UPSTASH_REDIS_REST_TOKEN;
   private readonly prefix = "kuro:ai-factory:v1";
 
@@ -56,7 +56,7 @@ export class UpstashJobStore implements JobStore {
       "redis.call('SET',KEYS[2]..id,encoded,'EX',ARGV[4])",
       "redis.call('ZADD',KEYS[3],ARGV[2],id)",
       "return {id,encoded}"
-    ].join("\\n");
+    ].join("\n");
     const result = await this.command<[string, string] | null>(
       "EVAL", script, 3,
       this.prefix + ":pending",
