@@ -15,7 +15,8 @@ Independent game-generation pipeline. Production catalog, admin login, and exist
 - `AI_GATEWAY_API_KEY` (optional on Vercel when OIDC is enabled)
 - `AI_GENERATION_MODEL` (provider/model identifier configured server-side)
 - `AI_GATEWAY_ENDPOINT` (optional; defaults to the Vercel AI Gateway Chat Completions endpoint)
-- `BROWSER_WS_ENDPOINT`
+- `BROWSER_WS_ENDPOINT` (Cloudflare Browser Rendering CDP WebSocket endpoint)
+- `BROWSER_WS_TOKEN` (encrypted Cloudflare API token with Browser Run - Edit permission)
 - `UPSTASH_REDIS_REST_URL`
 - `UPSTASH_REDIS_REST_TOKEN`
 - `BLOB_READ_WRITE_TOKEN` (created by the factory project's Blob store)
