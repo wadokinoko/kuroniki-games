@@ -4,10 +4,10 @@ import { drainFactoryQueue } from "./queue.js";
 import { CloudflareD1JobStore } from "./cloudflare-d1-job-store.js";
 import { VercelBlobPublishAdapter } from "./vercel-blob-publisher.js";
 
-export async function runFactoryBatch(options: { concurrency?: number; maxJobs?: number; gatewayToken?: string } = {}) {
+export async function runFactoryBatch(options: { concurrency?: number; maxJobs?: number } = {}) {
   return drainFactoryQueue(
     new CloudflareD1JobStore(),
-    new VercelGatewayGameGenerator(undefined, undefined, undefined, options.gatewayToken),
+    new VercelGatewayGameGenerator(),
     new RemoteBrowserTester(),
     new VercelBlobPublishAdapter(),
     options
