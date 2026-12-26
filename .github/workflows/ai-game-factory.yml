@@ -1,5 +1,6 @@
 name: AI Game Factory checks
 on:
+  workflow_dispatch:
   push:
     branches: ["ai-game-factory/bootstrap"]
     paths: ["ai-game-factory/**", ".github/workflows/ai-game-factory.yml"]
@@ -16,8 +17,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-          cache-dependency-path: ai-game-factory/package-lock.json
       - run: npm install
       - run: npm run typecheck
       - run: npm test
