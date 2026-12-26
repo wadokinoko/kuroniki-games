@@ -1,7 +1,7 @@
 import type { GameBrief, GameGenerator, GeneratedGame } from "./types.js";
 
 type GatewayPayload = { choices?: Array<{ message?: { content?: string | null } }> };
-type GamePayload = { title: string; description: string; html: string; controls?: string[] };
+type GamePayload = { title: string; description: string; html: string; controls: string[] };
 
 function parseGamePayload(text: string): GamePayload {
   const cleaned = text.trim().replace(/^\`\`\`(?:json)?\s*/i, "").replace(/\s*\`\`\`$/, "");
