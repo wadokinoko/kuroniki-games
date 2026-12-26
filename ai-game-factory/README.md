@@ -6,7 +6,7 @@ An isolated autonomous game-generation pipeline. The existing `kuro.devs.surf` c
 
 1. Cloudflare Cron invokes the dedicated scheduler once per hour (UTC).
 2. The scheduler inserts one deterministic hourly job into the dedicated Cloudflare D1 database. Duplicate Cron deliveries do not create duplicate jobs.
-3. The scheduler calls the Vercel Preview worker endpoint with a server-only control token and Vercel deployment-protection bypass.
+3. The scheduler calls the isolated Vercel Preview worker endpoint for the current hourly slot.
 4. Vercel AI Gateway generates one original, self-contained offline HTML5 game using the configured model.
 5. Cloudflare Browser Rendering checks the generated game in an isolated browser.
 6. The pipeline retries failed quality checks within its configured attempt limit.
@@ -15,13 +15,15 @@ An isolated autonomous game-generation pipeline. The existing `kuro.devs.surf` c
 ## Cloudflare resources
 
 - Queue API Worker: `kuro-ai-factory-queue`
-- Scheduler Worker: `kuro-ai-factory-scheduler`
+- Scheduler Worker: `kuro-ai-game-factory-scheduler`
 - Dedicated D1 database: `kuro-ai-factory-jobs`
 - Hourly Cron: `0 * * * *`
 
 ## Vercel project
 
 The isolated project is `kuro-ai-game-factory`. It uses the `ai-game-factory/bootstrap` branch as a Preview deployment. AI Gateway OIDC is used where available. Browser Rendering and Blob credentials are stored as server-side environment variables.
+
+The worker endpoint is limited to one current-hour trigger and can only drain jobs already inserted into the private D1 queue. Job creation remains protected by the server-side control token and the queue API has its own bearer secret.
 
 ## Cost and limits
 
