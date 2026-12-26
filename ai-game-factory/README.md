@@ -1,33 +1,32 @@
 # AI GAME FACTORY
 
-An isolated AI game-generation pipeline. The existing `kuro.devs.surf` production catalog, administrator login, and game data are not modified.
+An isolated autonomous game-generation pipeline. The existing `kuro.devs.surf` catalog, administrator login, ranking data, and production game records are not modified by this factory.
 
-## Execution flow
+## Runtime architecture
 
-1. GitHub Actions starts one scheduled run per hour (UTC).
-2. The runner obtains a short-lived GitHub OIDC identity token. No long-lived GitHub secret is required.
-3. The Vercel API verifies the repository, workflow, event, and allowed branch claims.
-4. Vercel AI Gateway generates one self-contained offline HTML5 game.
-5. GitHub Actions launches local Chromium, blocks external network requests, and checks rendering and runtime errors.
-6. Failed browser checks can be sent back as repair context, with at most three generation attempts.
-7. Only a passing game is uploaded to the separate Vercel Blob store.
+1. Cloudflare Cron invokes the dedicated scheduler once per hour (UTC).
+2. The scheduler inserts one deterministic hourly job into the dedicated Cloudflare D1 database. Duplicate Cron deliveries do not create duplicate jobs.
+3. The scheduler calls the Vercel Preview worker endpoint with a server-only control token and Vercel deployment-protection bypass.
+4. Vercel AI Gateway generates one original, self-contained offline HTML5 game using the configured model.
+5. Cloudflare Browser Rendering checks the generated game in an isolated browser.
+6. The pipeline retries failed quality checks within its configured attempt limit.
+7. Only passing games are published to the separate Vercel Blob store.
 
-## Configuration
+## Cloudflare resources
 
-Vercel project environment:
-- `AI_GENERATION_MODEL` (currently configured to a free-preview model)
-- `BLOB_READ_WRITE_TOKEN`
-- Vercel OIDC enabled for AI Gateway access
+- Queue API Worker: `kuro-ai-factory-queue`
+- Scheduler Worker: `kuro-ai-factory-scheduler`
+- Dedicated D1 database: `kuro-ai-factory-jobs`
+- Hourly Cron: `0 * * * *`
 
-GitHub Actions:
-- `contents: read`
-- `id-token: write`
-- No static API token or Cloudflare credential is needed.
+## Vercel project
+
+The isolated project is `kuro-ai-game-factory`. It uses the `ai-game-factory/bootstrap` branch as a Preview deployment. AI Gateway OIDC is used where available. Browser Rendering and Blob credentials are stored as server-side environment variables.
 
 ## Cost and limits
 
-The workflow creates at most one game per scheduled run. It does not switch to a paid model if the configured free model is unavailable. A model/provider limit, Vercel quota, or Blob storage quota can stop a run. A zero-cost guarantee cannot be made for third-party infrastructure, so the workflow must fail closed rather than choose a paid fallback.
+The scheduler queues at most one new game per hour. The configured model is a free-preview model, but third-party free availability and quotas are not guaranteed. If the free model, browser, Vercel, or storage quota is unavailable, the run must fail rather than silently switching to a paid model. This does not promise unlimited generation or zero cost under every provider condition.
 
 ## Publishing boundary
 
-Passing artifacts are stored in the separate public Vercel Blob store. Automatic insertion into the existing `kuro.devs.surf` catalog is intentionally not enabled: that site's administrator API and catalog schema have not been integrated or tested. The existing production catalog remains untouched.
+Passing artifacts are stored in the separate public Vercel Blob store. Automatic insertion into the existing `kuro.devs.surf` catalog is intentionally not enabled yet: the production site's catalog schema and administrator API have not been integrated and tested. The existing production catalog remains untouched.
