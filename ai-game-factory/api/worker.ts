@@ -7,7 +7,7 @@ export const config = { maxDuration: 60 };
 function authorized(req: VercelRequest): boolean {
   const expected = process.env.FACTORY_CONTROL_TOKEN;
   const raw = req.headers.authorization;
-  const supplied = (Array.isArray(raw) ? raw[0] : raw)?.replace(/^Bearer\\s+/i, "") ?? "";
+    const supplied = (Array.isArray(raw) ? raw[0] : raw)?.replace(/^Bearer\s+/i, "") ?? "";
   if (!expected || !supplied) return false;
   const a = Buffer.from(expected);
   const b = Buffer.from(supplied);
