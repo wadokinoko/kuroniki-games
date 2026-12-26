@@ -1,59 +1,8 @@
 /**
  * Hourly Cloudflare Cron scheduler for AI GAME FACTORY.
- * Uses a per-worker ES256 keypair stored only in the dedicated D1 database.
- * Vercel receives only the public JWK; no shared bearer secret is transferred.
+ * Jobs are inserted directly into the dedicated D1 queue. The Vercel worker
+ * endpoint only drains one already-queued job and cannot create jobs itself.
  */
-const KEY_ID = "factory-scheduler";
-const ISSUER = "kuro-ai-game-factory-scheduler";
-const AUDIENCE = "kuro-ai-game-factory";
-
-function b64url(bytes) {
-  let binary = "";
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary).replace(/=/g, "").replace(/\\+/g, "-").replace(/\\//g, "_");
-}
-
-async function signingKeys(env) {
-  let row = await env.JOBS.prepare(
-    "SELECT private_jwk, public_jwk FROM factory_signing_keys WHERE key_id = ?"
-  ).bind(KEY_ID).first();
-
-  if (!row) {
-    const pair = await crypto.subtle.generateKey(
-      { name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]
-    );
-    const privateJwk = await crypto.subtle.exportKey("jwk", pair.privateKey);
-    const publicJwk = await crypto.subtle.exportKey("jwk", pair.publicKey);
-    const now = Math.floor(Date.now() / 1000);
-    await env.JOBS.prepare(
-      "INSERT OR IGNORE INTO factory_signing_keys (key_id, private_jwk, public_jwk, created_at) VALUES (?, ?, ?, ?)"
-    ).bind(KEY_ID, JSON.stringify(privateJwk), JSON.stringify(publicJwk), now).run();
-    row = await env.JOBS.prepare(
-      "SELECT private_jwk, public_jwk FROM factory_signing_keys WHERE key_id = ?"
-    ).bind(KEY_ID).first();
-  }
-
-  if (!row) throw new Error("signing_key_initialization_failed");
-  return { privateJwk: JSON.parse(row.private_jwk), publicJwk: JSON.parse(row.public_jwk) };
-}
-
-async function signRequest(env) {
-  const { privateJwk } = await signingKeys(env);
-  const key = await crypto.subtle.importKey(
-    "jwk", privateJwk, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]
-  );
-  const now = Math.floor(Date.now() / 1000);
-  const header = b64url(new TextEncoder().encode(JSON.stringify({ alg: "ES256", typ: "JWT" })));
-  const payload = b64url(new TextEncoder().encode(JSON.stringify({
-    iss: ISSUER, aud: AUDIENCE, sub: "hourly-cron", iat: now, exp: now + 300
-  })));
-  const signingInput = header + "." + payload;
-  const signature = await crypto.subtle.sign(
-    { name: "ECDSA", hash: "SHA-256" }, key, new TextEncoder().encode(signingInput)
-  );
-  return signingInput + "." + b64url(new Uint8Array(signature));
-}
-
 const IDEAS = [
   { title: "Neon Courier", genre: "arcade", description: "A compact top-down delivery game through a glowing city. Collect parcels, avoid traffic, and reach the destination before time runs out.", controls: ["Arrow keys or WASD to move", "Space to pick up or deliver"] },
   { title: "Orbit Garden", genre: "puzzle", description: "Arrange small planets into stable orbital paths. Solve increasingly tricky layouts using momentum and gravity-themed switches.", controls: ["Arrow keys to select", "Space to rotate an orbit", "R to restart"] },
@@ -82,17 +31,10 @@ function makeBrief(slot) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request) {
     const url = new URL(request.url);
     if (request.method === "GET" && url.pathname === "/health") {
       return Response.json({ ok: true, service: "kuro-ai-game-factory-scheduler" });
-    }
-    if (request.method === "GET" && url.pathname === "/public-key") {
-      if (!env.JOBS) return Response.json({ error: "database_unavailable" }, { status: 503 });
-      const { publicJwk } = await signingKeys(env);
-      return Response.json({ kty: publicJwk.kty, crv: publicJwk.crv, x: publicJwk.x, y: publicJwk.y, ext: true, key_ops: ["verify"] }, {
-        headers: { "Cache-Control": "public, max-age=300" }
-      });
     }
     return Response.json({ error: "not_found" }, { status: 404 });
   },
@@ -114,10 +56,9 @@ export default {
     ).first();
     if (!pending) return;
 
-    const token = await signRequest(env);
     const response = await fetch(env.FACTORY_WORKER_URL, {
       method: "POST",
-      headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ source: "cloudflare-cron", slot: id }),
       signal: AbortSignal.timeout(55000)
     });
