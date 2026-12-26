@@ -16,14 +16,16 @@ export class VercelGatewayGameGenerator implements GameGenerator {
   constructor(
     private readonly apiKey = process.env.AI_GATEWAY_API_KEY,
     private readonly model = process.env.AI_GENERATION_MODEL,
-    private readonly endpoint = process.env.AI_GATEWAY_ENDPOINT || "https://ai-gateway.vercel.sh/v1/chat/completions"
+    private readonly endpoint = process.env.AI_GATEWAY_ENDPOINT || "https://ai-gateway.vercel.sh/v1/chat/completions",
+    private readonly requestOidcToken?: string
   ) {}
 
   async generate(brief: GameBrief, repairContext?: string): Promise<GeneratedGame> {
-    if (!this.apiKey || !this.model) throw new Error("AI Gateway credentials or model are not configured");
+    const credential = this.apiKey || this.requestOidcToken;
+    if (!credential || !this.model) throw new Error("AI Gateway credentials or model are not configured");
     const response = await fetch(this.endpoint, {
       method: "POST",
-      headers: { Authorization: "Bearer " + this.apiKey, "Content-Type": "application/json" },
+      headers: { Authorization: "Bearer " + credential, "Content-Type": "application/json" },
       body: JSON.stringify({
         model: this.model,
         temperature: 0.7,
