@@ -40,7 +40,7 @@ export default {
   },
 
   async scheduled(controller, env) {
-    if (!env.JOBS || !env.FACTORY_WORKER_URL) throw new Error("scheduler_configuration_missing");
+    if (!env.JOBS || !env.FACTORY_WORKER_URL || !env.FACTORY_CONTROL_TOKEN) throw new Error("scheduler_configuration_missing");
 
     const slot = Math.floor(controller.scheduledTime / 3600000);
     const id = "auto-" + slot;
@@ -58,7 +58,7 @@ export default {
 
     const response = await fetch(env.FACTORY_WORKER_URL, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + env.FACTORY_CONTROL_TOKEN },
       body: JSON.stringify({ source: "cloudflare-cron", slot: id }),
       signal: AbortSignal.timeout(55000)
     });
