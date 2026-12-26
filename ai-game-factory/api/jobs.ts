@@ -16,7 +16,7 @@ function validBrief(value: unknown): value is GameBrief {
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== "POST") return res.status(405).json({ error: "method_not_allowed" });
-  if (!(await authorized(req))) return res.status(401).json({ error: "unauthorized" });
+  if (!authorized(req)) return res.status(401).json({ error: "unauthorized" });
   const brief = req.body?.brief;
   if (!validBrief(brief)) return res.status(400).json({ error: "invalid_game_brief" });
   const id = randomUUID();
