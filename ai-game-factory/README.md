@@ -1,36 +1,33 @@
 # AI GAME FACTORY
 
-Independent game-generation pipeline. The existing production catalog, admin login, and game data remain isolated.
+An isolated AI game-generation pipeline. The existing `kuro.devs.surf` production catalog, administrator login, and game data are not modified.
 
-## Pipeline
-1. Queue a game brief in the dedicated Cloudflare D1 database `kuro-ai-factory-jobs`.
-2. Drain jobs with bounded concurrency (1 to 4 workers).
-3. Generate a self-contained HTML5 game using the configured AI provider.
-4. Apply static policy checks.
-5. Run browser checks in remote Chromium. External requests are blocked during testing.
-6. Ask the model to repair failures, with a configurable maximum of five retries.
-7. Publish only a passing artifact to the separate public Vercel Blob store.
+## Execution flow
 
-## Config
-- `AI_GATEWAY_API_KEY` (optional on Vercel when OIDC is enabled)
-- `AI_GENERATION_MODEL`
-- `AI_GATEWAY_ENDPOINT` (optional)
-- `BROWSER_WS_ENDPOINT`
-- `BROWSER_WS_TOKEN` (encrypted Cloudflare API token with Browser Run - Edit permission)
-- `FACTORY_QUEUE_URL` (dedicated Cloudflare queue Worker URL)
-- `FACTORY_QUEUE_TOKEN` (shared secret, encrypted)
+1. GitHub Actions starts one scheduled run per hour (UTC).
+2. The runner obtains a short-lived GitHub OIDC identity token. No long-lived GitHub secret is required.
+3. The Vercel API verifies the repository, workflow, event, and allowed branch claims.
+4. Vercel AI Gateway generates one self-contained offline HTML5 game.
+5. GitHub Actions launches local Chromium, blocks external network requests, and checks rendering and runtime errors.
+6. Failed browser checks can be sent back as repair context, with at most three generation attempts.
+7. Only a passing game is uploaded to the separate Vercel Blob store.
+
+## Configuration
+
+Vercel project environment:
+- `AI_GENERATION_MODEL` (currently configured to a free-preview model)
 - `BLOB_READ_WRITE_TOKEN`
-- `FACTORY_CONTROL_TOKEN`
-- `FACTORY_MAX_REPAIR_ATTEMPTS` (default 2, maximum 5)
+- Vercel OIDC enabled for AI Gateway access
 
-All credentials must remain server-side. Never pass secrets into generated HTML or browser clients.
+GitHub Actions:
+- `contents: read`
+- `id-token: write`
+- No static API token or Cloudflare credential is needed.
 
-## Hosting and publishing
-A separate Vercel project `kuro-ai-game-factory` uses root directory `ai-game-factory`, Tokyo function region (`hnd1`), and its own public Blob store `kuro-ai-factory-games`. A dedicated Cloudflare Worker `kuro-ai-factory-queue` is bound to the isolated D1 database. The production catalog database is not used for factory queue storage.
+## Cost and limits
 
-The Blob adapter refuses to publish unless the browser test report is fully passing. Catalog registration is intentionally not connected yet: the live site's API requires its existing administrator session, and a scoped factory-to-catalog endpoint must be added before automatic catalog writes can be enabled.
+The workflow creates at most one game per scheduled run. It does not switch to a paid model if the configured free model is unavailable. A model/provider limit, Vercel quota, or Blob storage quota can stop a run. A zero-cost guarantee cannot be made for third-party infrastructure, so the workflow must fail closed rather than choose a paid fallback.
 
-## Current status
-Implemented: provider interface, static checks, bounded repair pipeline, remote browser tester, Cloudflare D1 queue adapter, Blob publishing adapter, and unit tests.
+## Publishing boundary
 
-Still required: configure and verify browser credentials and AI provider access, run the complete end-to-end test, and add a scoped catalog registration endpoint. No production deployment to `kuro.devs.surf` has been made.
+Passing artifacts are stored in the separate public Vercel Blob store. Automatic insertion into the existing `kuro.devs.surf` catalog is intentionally not enabled: that site's administrator API and catalog schema have not been integrated or tested. The existing production catalog remains untouched.
