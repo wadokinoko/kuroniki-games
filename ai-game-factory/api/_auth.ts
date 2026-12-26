@@ -1,13 +1,28 @@
-import { timingSafeEqual } from "node:crypto";
 import type { VercelRequest } from "@vercel/node";
+import { importJWK, jwtVerify } from "jose";
 
-export function authorized(req: VercelRequest): boolean {
-  const expected = process.env.FACTORY_CONTROL_TOKEN;
+const ISSUER = "kuro-ai-game-factory-scheduler";
+const AUDIENCE = "kuro-ai-game-factory";
+
+export async function authorized(req: VercelRequest): Promise<boolean> {
   const authorization = req.headers.authorization;
   const headerValue = Array.isArray(authorization) ? authorization[0] : authorization;
-  const supplied = headerValue?.replace(/^Bearer\s+/i, "") ?? "";
-  if (!expected || !supplied) return false;
-  const a = Buffer.from(expected);
-  const b = Buffer.from(supplied);
-  return a.length === b.length && timingSafeEqual(a, b);
+  const token = headerValue?.replace(/^Bearer\\s+/i, "") ?? "";
+  const configuredKey = process.env.FACTORY_PUBLIC_KEY;
+  if (!token || !configuredKey) return false;
+
+  try {
+    const publicJwk = JSON.parse(configuredKey);
+    const key = await importJWK(publicJwk, "ES256");
+    const { payload } = await jwtVerify(token, key, {
+      algorithms: ["ES256"],
+      issuer: ISSUER,
+      audience: AUDIENCE,
+      maxTokenAge: "5m",
+      clockTolerance: 30
+    });
+    return payload.sub === "hourly-cron";
+  } catch {
+    return false;
+  }
 }
