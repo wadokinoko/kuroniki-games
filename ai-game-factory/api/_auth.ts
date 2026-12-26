@@ -7,7 +7,7 @@ const AUDIENCE = "kuro-ai-game-factory";
 export async function authorized(req: VercelRequest): Promise<boolean> {
   const authorization = req.headers.authorization;
   const headerValue = Array.isArray(authorization) ? authorization[0] : authorization;
-  const token = headerValue?.replace(/^Bearer\\s+/i, "") ?? "";
+  const token = headerValue?.replace(/^Bearer\s+/i, "") ?? "";
   const configuredKey = process.env.FACTORY_PUBLIC_KEY;
   if (!token || !configuredKey) return false;
 
