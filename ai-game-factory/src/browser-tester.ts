@@ -4,7 +4,7 @@ import type { GameTester, GeneratedGame, TestReport } from "./types.js";
 export class RemoteBrowserTester implements GameTester {
   constructor(
     private readonly endpoint = process.env.BROWSER_WS_ENDPOINT,
-    private readonly timeoutMs = 15000,
+    private readonly timeoutMs = 12000,
     private readonly token = process.env.BROWSER_WS_TOKEN
   ) {}
 
