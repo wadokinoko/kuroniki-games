@@ -9,7 +9,8 @@
   },
   "dependencies": {
     "@vercel/blob": "^3.0.1",
-    "playwright-core": "^1.56.1"
+    "playwright-core": "^1.56.1",
+    "@vercel/oidc": "^6.0.8"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
