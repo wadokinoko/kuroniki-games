@@ -3,7 +3,7 @@ import { inspectGeneratedGame } from "./policy.js";
 
 export async function runFactory(
   brief: GameBrief, generator: GameGenerator, tester: GameTester,
-  maxRepairAttempts = Number(process.env.FACTORY_MAX_REPAIR_ATTEMPTS ?? 2)
+  maxRepairAttempts = Number(process.env.FACTORY_MAX_REPAIR_ATTEMPTS ?? 0)
 ): Promise<FactoryResult> {
   const requestedRetries = Number.isFinite(maxRepairAttempts) ? Math.floor(maxRepairAttempts) : 2;
   const retries = Math.max(0, Math.min(5, requestedRetries));
