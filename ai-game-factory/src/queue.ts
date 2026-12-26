@@ -18,12 +18,14 @@ export async function drainFactoryQueue(
 ): Promise<{ processed: number; published: number; rejected: number }> {
   const concurrency = Math.max(1, Math.min(4, Math.floor(options.concurrency ?? 1)));
   const maxJobs = Math.max(1, Math.floor(options.maxJobs ?? 100));
-  let processed = 0, published = 0, rejected = 0;
+  let claimed = 0, processed = 0, published = 0, rejected = 0;
   const worker = async () => {
-    while (processed < maxJobs) {
+    while (true) {
+      if (claimed >= maxJobs) return;
+      claimed++;
       const job = await store.claimNext();
       if (!job) return;
-      const ordinal = ++processed;
+      processed++;
       try {
         const result = await runFactory(job.brief, generator, tester);
         if (result.status === "rejected") {
@@ -37,7 +39,6 @@ export async function drainFactoryQueue(
       } catch (error) {
         await store.fail(job.id, error instanceof Error ? error.message : "unknown-job-error");
       }
-      void ordinal;
     }
   };
   await Promise.all(Array.from({ length: concurrency }, () => worker()));
