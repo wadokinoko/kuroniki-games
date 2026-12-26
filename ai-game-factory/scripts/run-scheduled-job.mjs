@@ -1,7 +1,7 @@
 import { chromium } from "playwright";
 import { setTimeout as delay } from "node:timers/promises";
 
-const base = (process.env.FACTORY_API_BASE_URL || "https://kuro-ai-game-factory.vercel.app").replace(/\\/$/, "");
+const base = (process.env.FACTORY_API_BASE_URL || "https://kuro-ai-game-factory.vercel.app").replace(/\/$/, "");
 const token = process.env.FACTORY_OIDC_TOKEN;
 if (!token) throw new Error("GitHub Actions OIDC token is missing");
 
@@ -30,7 +30,9 @@ async function post(path, payload) {
     signal: AbortSignal.timeout(240_000)
   });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(`${path} returned HTTP ${response.status}: ${data.error || "request_failed"}`);
+  if (!response.ok && !(path === "/api/generate" && response.status === 422)) {
+    throw new Error(`${path} returned HTTP ${response.status}: ${data.error || "request_failed"}`);
+  }
   return data;
 }
 
@@ -72,6 +74,11 @@ async function testGame(game) {
 let repairContext;
 for (let attempt = 1; attempt <= 3; attempt++) {
   const generated = await post("/api/generate", { brief, repairContext });
+  if (generated.error === "policy_rejected") {
+    repairContext = "Static safety checks failed: " + (generated.problems || []).join(", ");
+    continue;
+  }
+  if (!generated.game) throw new Error("Generation endpoint returned no game");
   const game = generated.game;
   const report = await testGame(game);
   if (report.passed && report.checks.every(check => check.passed)) {
@@ -80,6 +87,6 @@ for (let attempt = 1; attempt <= 3; attempt++) {
     process.exit(0);
   }
   repairContext = report.checks.filter(check => !check.passed)
-    .map(check => `${check.name}: ${check.detail}`).join("\\n");
+    .map(check => `${check.name}: ${check.detail}`).join("\n");
 }
 throw new Error("Quality gate failed after three generation attempts; nothing was published");
