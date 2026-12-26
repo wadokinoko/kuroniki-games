@@ -1,27 +1,34 @@
 # AI GAME FACTORY
 
-Independent game-generation pipeline. This folder does not modify the production site, Redis, or administrator authentication.
+Independent game-generation pipeline. Production catalog, admin login, and existing Redis keys are not modified by this branch.
 
 ## Pipeline
-1. Add a game brief to a persistent JobStore implementation.
+1. Queue a game brief in the dedicated `kuro:ai-factory:v1` Redis namespace.
 2. Drain jobs with bounded concurrency (1 to 4 workers).
-3. Generate a self-contained HTML game using the configured AI provider.
+3. Generate a self-contained HTML5 game using the configured AI provider.
 4. Apply static policy checks.
-5. Run browser checks in a remote Chromium session. External network requests are blocked during testing.
-6. Ask the model to repair failures and repeat, with at most five repair attempts.
-7. Publish only a passing artifact through a PublishAdapter.
+5. Run browser checks in remote Chromium. External requests are blocked during testing.
+6. Ask the model to repair failures, with a configurable maximum of five retries.
+7. Publish only a passing artifact to the separate public Vercel Blob store.
 
-## Configuration
-- AI_GENERATION_ENDPOINT
-- AI_GENERATION_API_KEY
-- AI_GENERATION_MODEL
-- BROWSER_WS_ENDPOINT (remote Playwright Chromium CDP endpoint)
-- FACTORY_MAX_REPAIR_ATTEMPTS (default 2, maximum 5)
+## Config
+- `AI_GENERATION_ENDPOINT`
+- `AI_GENERATION_API_KEY`
+- `AI_GENERATION_MODEL`
+- `BROWSER_WS_ENDPOINT`
+- `UPSTASH_REDIS_REST_URL`
+- `UPSTASH_REDIS_REST_TOKEN`
+- `BLOB_READ_WRITE_TOKEN`
+- `FACTORY_MAX_REPAIR_ATTEMPTS` (default 2, maximum 5)
 
-Credentials must remain server-side. Never expose provider or browser credentials to generated games or browser clients.
+All credentials must remain server-side. Never pass secrets into generated HTML or browser clients.
 
-## Publishing boundary
-The production PublishAdapter remains intentionally disabled. It must only be connected after the live site's registration API contract and a scoped server-side credential are verified. It must not write directly to Redis or overwrite the game catalog.
+## Hosting and publishing
+A dedicated public Vercel Blob store named `kuro-ai-games` has been created in Tokyo (`hnd1`) and connected to the `kuro` project. It is separate from the main site's origin, so generated game pages do not share the catalog site's origin or browser storage.
+
+The Blob adapter refuses to publish unless the browser test report is fully passing. Catalog registration is intentionally not connected yet: the live site's API requires the existing administrator session, and a scoped factory-to-catalog endpoint must be added before automatic catalog writes can be enabled. The production catalog and Redis keys are not written by this branch.
 
 ## Current status
-The generator protocol, static checks, remote browser tester, bounded queue orchestration, and unit tests are scaffolded. A concrete provider deployment, persistent queue/JobStore, production PublishAdapter, and production integration are still required. Tests have not yet been executed in a configured runtime.
+Implemented: provider interface, static checks, bounded repair pipeline, remote browser tester, Redis-backed queue adapter, Blob publishing adapter, and unit tests.
+
+Still required: configure server-side provider and browser credentials, deploy the worker runtime, execute CI tests, and add a scoped catalog registration endpoint. No production site deployment has been made from this branch.
