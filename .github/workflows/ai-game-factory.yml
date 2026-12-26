@@ -1,0 +1,23 @@
+name: AI Game Factory checks
+on:
+  push:
+    branches: ["ai-game-factory/bootstrap"]
+    paths: ["ai-game-factory/**", ".github/workflows/ai-game-factory.yml"]
+  pull_request:
+    paths: ["ai-game-factory/**"]
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ai-game-factory
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ai-game-factory/package-lock.json
+      - run: npm install
+      - run: npm run typecheck
+      - run: npm test
