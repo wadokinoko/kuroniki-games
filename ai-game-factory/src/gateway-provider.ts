@@ -17,7 +17,7 @@ export class VercelGatewayGameGenerator implements GameGenerator {
     private readonly apiKey = process.env.AI_GATEWAY_API_KEY,
     private readonly model = process.env.AI_GENERATION_MODEL,
     private readonly endpoint = process.env.AI_GATEWAY_ENDPOINT || "https://ai-gateway.vercel.sh/v1/chat/completions",
-    private readonly requestOidcToken?: string
+    private readonly requestOidcToken = process.env.VERCEL_OIDC_TOKEN
   ) {}
 
   async generate(brief: GameBrief, repairContext?: string): Promise<GeneratedGame> {
