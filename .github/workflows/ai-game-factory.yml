@@ -1,11 +1,27 @@
 name: AI Game Factory checks
 on:
+  schedule:
+    - cron: "17 * * * *"
   workflow_dispatch:
+    inputs:
+      run_factory:
+        description: "Run one AI generation job now"
+        required: false
+        type: boolean
+        default: false
   push:
     branches: ["ai-game-factory/bootstrap"]
     paths: ["ai-game-factory/**", ".github/workflows/ai-game-factory.yml"]
   pull_request:
     paths: ["ai-game-factory/**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ai-game-factory-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -24,3 +40,32 @@ jobs:
           node -e "const a=require('/tmp/npm-audit.json'); for (const [name,v] of Object.entries(a.vulnerabilities||{})) console.log(name, v.severity, 'direct='+v.isDirect, 'fix='+JSON.stringify(v.fixAvailable))"
       - run: npm run typecheck
       - run: npm test
+
+  generate-and-publish:
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.run_factory)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        working-directory: ai-game-factory
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - name: Install isolated Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Request short-lived GitHub OIDC token
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const token = await core.getIDToken("kuro-ai-game-factory");
+            core.exportVariable("FACTORY_OIDC_TOKEN", token);
+      - name: Generate, test, and publish one game
+        env:
+          FACTORY_API_BASE_URL: https://kuro-ai-game-factory.vercel.app
+        run: node scripts/run-scheduled-job.mjs
