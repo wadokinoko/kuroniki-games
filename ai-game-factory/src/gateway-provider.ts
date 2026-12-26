@@ -35,7 +35,7 @@ export class VercelGatewayGameGenerator implements GameGenerator {
           { role: "user", content: JSON.stringify({ brief, repairContext: repairContext ?? null }) }
         ]
       }),
-      signal: AbortSignal.timeout(120000)
+      signal: AbortSignal.timeout(30000)
     });
     if (!response.ok) throw new Error("AI Gateway request failed with HTTP " + response.status);
     const payload = await response.json() as GatewayPayload;
